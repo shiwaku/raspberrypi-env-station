@@ -6,6 +6,7 @@ from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
+from raspberrypi_env_station.aircraft import AIRPORT_CENTERS, SOURCES, AircraftConfig
 from raspberrypi_env_station.transit import TransitConfig
 from raspberrypi_env_station.weather import WeatherArea
 
@@ -55,6 +56,7 @@ class Config:
     station: Station | None = None
     dashboard: DashboardConfig = field(default_factory=DashboardConfig)
     transit: TransitConfig = field(default_factory=TransitConfig)
+    aircraft: AircraftConfig = field(default_factory=AircraftConfig)
 
 
 _KNOWN_TYPES = {"scd4x"}
@@ -147,6 +149,28 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
     )
 
 
+MIN_AIRCRAFT_INTERVAL_S = 10  # adsb.fi は 1 秒 1 回まで。空港が増えても間に合うよう余裕をみる
+
+
+def parse_aircraft(data: dict[str, Any] | None) -> AircraftConfig:
+    if not data:
+        return AircraftConfig()
+    airports = tuple(str(c).upper() for c in data.get("airports", []))
+    if unknown := [c for c in airports if c not in AIRPORT_CENTERS]:
+        raise ValueError(f"未対応の空港: {unknown}（{list(AIRPORT_CENTERS)} から選ぶ）")
+    if len(set(airports)) != len(airports):
+        raise ValueError(f"aircraft.airports に同じ空港が 2 回あります: {list(airports)}")
+    if len(airports) > MAX_OFFICES:
+        raise ValueError(f"aircraft.airports は {MAX_OFFICES} つまでにしてください")
+    primary = str(data.get("primary", "adsb.lol"))
+    if primary not in SOURCES:
+        raise ValueError(f"aircraft.primary は {list(SOURCES)} のどちらか: {primary}")
+    interval = float(data.get("interval_s", 30))
+    if interval < MIN_AIRCRAFT_INTERVAL_S:
+        raise ValueError(f"aircraft.interval_s は {MIN_AIRCRAFT_INTERVAL_S} 秒以上にしてください")
+    return AircraftConfig(airports=airports, primary=primary, interval_s=interval)  # type: ignore[arg-type]
+
+
 def parse_config(data: dict[str, Any]) -> Config:
     interval = float(data.get("interval_s", 60))
     if interval <= 0:
@@ -166,6 +190,7 @@ def parse_config(data: dict[str, Any]) -> Config:
         station=parse_station(data.get("station")),
         dashboard=parse_dashboard(data.get("dashboard")),
         transit=parse_transit(data.get("transit")),
+        aircraft=parse_aircraft(data.get("aircraft")),
     )
 
 

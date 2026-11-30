@@ -59,6 +59,15 @@ railways = [
 # 画面に出す問い合わせ先（ODPT の規約で必要）
 contact = ""
 
+# 空港のまわりを飛ぶ飛行機の位置（ADS-B）。adsb.lol（足りなければ adsb.fi）から取る
+# 書かなければ取らず、表示板に「空港周辺」のページを出さない
+[aircraft]
+airports = ["HND", "CTS"]  # 対応は HND・CTS。2 つまで
+primary = "adsb.lol"       # 先に使う取得元（adsb.lol か adsb.fi）
+# 空港ごとに何秒おきに取るか（10 以上）。2 空港を 30 秒おきだと 1 日 5,760 回で、
+# adsb.lol の 1 日 500 回は約 2 時間で尽き、残りは adsb.fi（非商用に限る）から取る
+interval_s = 30
+
 # 秋月 AE-SCD40-BO（CO2・温度・湿度）
 [[sensors]]
 type = "scd4x"
