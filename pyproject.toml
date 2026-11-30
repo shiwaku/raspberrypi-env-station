@@ -18,6 +18,7 @@ pi = [
 env-station = "raspberrypi_env_station.cli:main"
 env-dashboard = "raspberrypi_env_station.dashboard:main"
 gnss-relay = "raspberrypi_env_station.gnss_relay:main"
+env-mcp = "raspberrypi_env_station.mcp_server:main"
 
 [dependency-groups]
 dev = [
