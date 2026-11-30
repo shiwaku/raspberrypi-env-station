@@ -14,6 +14,7 @@
 	--color-led-amber: #ffa21a;
 	--color-led-green: #46e07a;
 	--color-led-red: #ff4a3d;
+	--color-led-cyan: #3fc8ff; /* 着陸に向かう機体 */
 }
 
 html,

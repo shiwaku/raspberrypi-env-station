@@ -1,6 +1,10 @@
 <script lang="ts">
 	import { onMount } from 'svelte';
+	import { isAirportCode, AIRPORTS } from '#lib/airport/airports.ts';
+	import AirportBoard from '#lib/airport/AirportBoard.svelte';
+	import { AirportLive } from '#lib/airport/live.svelte.ts';
 	import {
+		fetchAircraftIndex,
 		fetchConfig,
 		fetchLatest,
 		fetchSeries,
@@ -34,6 +38,7 @@
 	const TRANSIT_INTERVAL_MS = 60_000; // サーバー側が ODPT から 5 分ごとに取り直す
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
+	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
 	// 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する
 	const W = 1920;
 	const H = 1080;
@@ -48,16 +53,31 @@
 	let error = $state<string | null>(null);
 	let transit = $state<Transit>({ enabled: false });
 	let weather = $state<WeatherResponse>({ offices: {}, fetched_at: null, error: null });
-	// ?page=transit で運行状況のページから始める（表示の確認用）
-	let pageIndex = $state(new URLSearchParams(location.search).get('page') === 'transit' ? 1 : 0);
+	// 空港のまわりの機体。設定のある空港だけ。ページが隠れていても取り続ける
+	let airports = $state<AirportLive[]>([]);
+	// ?page=transit・?page=airport でそのページから始める（表示の確認用）
+	let startPage = new URLSearchParams(location.search).get('page');
+	let pageIndex = $state(0);
 
 	let stale = $derived(!latest?.ts || now - Date.parse(latest.ts) > STALE_MS);
 	let co2 = $derived(stale ? null : (latest?.co2_ppm ?? null));
 	let temp = $derived(stale ? null : (latest?.temperature_c ?? null));
 	let humidity = $derived(stale ? null : (latest?.humidity_pct ?? null));
 	// 表示板のページ：室内環境と、設定があれば運行状況
-	let pages = $derived<('env' | 'transit')[]>(transit.enabled ? ['env', 'transit'] : ['env']);
+	type Page = 'env' | 'transit' | 'airport';
+	let pages = $derived<Page[]>([
+		'env',
+		...(transit.enabled ? (['transit'] as const) : []),
+		...(airports.length ? (['airport'] as const) : [])
+	]);
 	let page = $derived(pages[pageIndex % pages.length]!);
+	$effect(() => {
+		const i = pages.indexOf(startPage as Page);
+		if (i > 0) {
+			pageIndex = i;
+			startPage = null;
+		}
+	});
 	let notices = $derived([
 		...weatherNotices(weather.offices),
 		...buildNotices(latest, stale, error),
@@ -99,7 +119,18 @@
 		}
 	}
 
+	function refreshAircraft() {
+		for (const a of airports) a.poll();
+	}
+
 	onMount(() => {
+		fetchAircraftIndex()
+			.then((idx) => {
+				if (!idx.enabled) return;
+				airports = idx.airports.filter(isAirportCode).map((c) => new AirportLive(AIRPORTS[c]));
+				refreshAircraft();
+			})
+			.catch((e) => (error = String(e)));
 		fetchConfig()
 			.then((c) => (config = c))
 			.catch((e) => (error = String(e)));
@@ -112,6 +143,7 @@
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
+			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
 			setInterval(() => (pageIndex += 1), PAGE_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
@@ -195,8 +227,10 @@
 					{config?.station?.name ?? ''}{config?.station?.name ? '　' : ''}室内環境<small
 						class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">INDOOR</small
 					>
-				{:else}
+				{:else if page === 'transit'}
 					運行状況<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">TRANSIT</small>
+				{:else}
+					空港周辺<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">AIRPORTS</small>
 				{/if}
 			</h1>
 			<div class="flex items-baseline gap-[22px]">
@@ -213,6 +247,7 @@
 			</div>
 		</header>
 
+		<div class="relative flex min-h-0 flex-1 flex-col">
 		{#if page === 'transit' && transit.enabled}
 			<TransitBoard
 				flights={transit.flights}
@@ -223,7 +258,7 @@
 				contact={transit.contact}
 				error={transit.error}
 			/>
-		{:else}
+		{:else if page === 'env'}
 		<div class="grid min-h-0 flex-1 grid-cols-[1fr_820px]">
 			<div class="flex flex-col border-r-[3px] border-rule">
 				<div class="{GRID} bg-[#1b1b1b] py-2.5 text-[24px] tracking-[0.2em] text-[#c8c8c2]">
@@ -270,6 +305,13 @@
 			</div>
 		</div>
 		{/if}
+		{#if airports.length}
+			<!-- 地図を作り直さないよう、隠れているあいだも置いたままにする -->
+			<div class="absolute inset-0 flex flex-col bg-ink" class:invisible={page !== 'airport'}>
+				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} />
+			</div>
+		{/if}
+		</div>
 
 		<Ticker {notices} />
 	</section>

@@ -1,4 +1,5 @@
-// env-dashboard（Python）の API。時刻は UTC の ISO 8601 文字列。
+// env-dashboard（Python）の API。時刻は UTC の ISO 8601 文字列（機体の API だけ UNIX ミリ秒）。
+import type { Aircraft } from './airport/aircraft.ts';
 
 export interface Station {
 	name: string;
@@ -86,6 +87,19 @@ export interface WeatherResponse {
 	error: string | null;
 }
 
+/** 空港のまわりの機体（/api/aircraft/{空港}）。japan-airport-live の API と同じ形 */
+export interface AircraftResponse {
+	airport: string;
+	source: 'adsb.lol' | 'adsb.fi' | null; // まだ一度も取れていなければ null
+	now: number | null; // データの時刻（UNIX ミリ秒）
+	fetchedAt: number | null; // env-dashboard が取った時刻（UNIX ミリ秒）
+	quota: { remaining: number; limit: number; resetAt: number } | null; // adsb.lol の残り
+	aircraft: Aircraft[];
+	error: string | null; // 最後に取れなかった理由。前の値は残っている
+}
+
+export type AircraftIndex = { enabled: false } | { enabled: true; airports: string[] };
+
 export type Metric = 'co2_ppm' | 'temperature_c' | 'humidity_pct';
 export type Point = [ts: string, value: number];
 
@@ -99,6 +113,9 @@ export const fetchConfig = () => getJson<DashboardConfig>('/api/config');
 export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');
+export const fetchAircraftIndex = () => getJson<AircraftIndex>('/api/aircraft');
+export const fetchAircraft = (code: string) =>
+	getJson<AircraftResponse>(`/api/aircraft/${encodeURIComponent(code)}`);
 export const fetchSeries = (metric: Metric, hours = 24) =>
 	getJson<{ metric: Metric; points: Point[] }>(`/api/series?metric=${metric}&hours=${hours}`).then(
 		(body) => body.points

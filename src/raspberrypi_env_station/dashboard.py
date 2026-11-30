@@ -18,6 +18,7 @@ from pathlib import Path
 from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
+from raspberrypi_env_station.aircraft import AircraftCache
 from raspberrypi_env_station.config import Config, load_config
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
 from raspberrypi_env_station.weather import WeatherCache
@@ -144,6 +145,13 @@ def weather_body(config: Config, cache: WeatherCache | None) -> dict[str, Any]:
     }
 
 
+def aircraft_index(cache: AircraftCache | None) -> dict[str, Any]:
+    """機体を取っている空港の一覧。設定が無ければ enabled: false。"""
+    if cache is None or not cache.config.enabled:
+        return {"enabled": False}
+    return {"enabled": True, "airports": list(cache.config.airports)}
+
+
 def make_weather(config: Config) -> WeatherCache | None:
     areas = {o.name: o.weather for o in config.dashboard.offices if o.weather is not None}
     return WeatherCache(areas) if areas else None
@@ -154,6 +162,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     web_dir: Path
     transit: TransitCache | None = None
     weather: WeatherCache | None = None
+    aircraft: AircraftCache | None = None
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
@@ -175,6 +184,14 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = transit_body(self.config, self.transit)
                 case "/api/weather":
                     body = weather_body(self.config, self.weather)
+                case "/api/aircraft":
+                    body = aircraft_index(self.aircraft)
+                case _ if path.startswith("/api/aircraft/"):
+                    code = path.removeprefix("/api/aircraft/").upper()
+                    found = self.aircraft.body(code) if self.aircraft is not None else None
+                    if found is None:
+                        return self._error(HTTPStatus.NOT_FOUND, f"未設定の空港: {code}")
+                    body = found
                 case "/api/series":
                     metric = query.get("metric", [""])[0]
                     if metric not in METRICS:
@@ -232,8 +249,15 @@ def make_server(
     port: int,
     transit: TransitCache | None = None,
     weather: WeatherCache | None = None,
+    aircraft: AircraftCache | None = None,
 ) -> ThreadingHTTPServer:
-    attrs = {"config": config, "web_dir": web_dir, "transit": transit, "weather": weather}
+    attrs = {
+        "config": config,
+        "web_dir": web_dir,
+        "transit": transit,
+        "weather": weather,
+        "aircraft": aircraft,
+    }
     handler = type("Handler", (DashboardHandler,), attrs)
     return ThreadingHTTPServer((host, port), handler)
 
@@ -261,7 +285,11 @@ def main() -> None:
     weather = make_weather(config)
     if weather is not None:
         weather.start()  # 気象庁のフィードを 2 分ごとに見る
-    server = make_server(config, args.web_dir, host, port, transit, weather)
+    aircraft = None
+    if config.aircraft.enabled:
+        aircraft = AircraftCache(config.aircraft)
+        aircraft.start()  # interval_s ごとに ADS-B を取り直す
+    server = make_server(config, args.web_dir, host, port, transit, weather, aircraft)
     log.info("http://%s:%d/ で配信中（Ctrl+C で終了）", host, port)
     try:
         server.serve_forever()
@@ -272,6 +300,8 @@ def main() -> None:
             transit.stop()
         if weather is not None:
             weather.stop()
+        if aircraft is not None:
+            aircraft.stop()
         server.server_close()
 
 
