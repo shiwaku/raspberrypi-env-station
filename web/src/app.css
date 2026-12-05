@@ -128,8 +128,8 @@ body {
 	white-space: nowrap;
 	transform: translateY(-50%);
 }
-.camera-pin:hover .camera-pin-label,
-.camera-pin.selected .camera-pin-label {
+/* 名前は指を乗せたときだけ（いつも出すと拠点の札と重なる） */
+.camera-pin:hover .camera-pin-label {
 	display: block;
 }
 .camera-pin:hover {
