@@ -41,7 +41,6 @@
 	const STALE_MS = 5 * 60_000; // これより古い値しか無ければ「受信なし」と出す
 	const TRANSIT_INTERVAL_MS = 60_000; // サーバー側が ODPT から 5 分ごとに取り直す
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
-	const MANUAL_HOLD_MS = 60_000; // ページの名前を押して切り替えたら、これだけ止めてから自動に戻る
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
@@ -81,7 +80,12 @@
 		...(airports.length ? (['airport'] as const) : []),
 		...(config?.cameras?.length ? (['camera'] as const) : [])
 	]);
-	let page = $derived(pages[pageIndex % pages.length]!);
+	// 固定したページ。null なら自動で切り替える。ブラウザを開き直しても残す
+	const PIN_KEY = 'env-dashboard:pinned-page';
+	let pinned = $state<Page | null>(localStorage.getItem(PIN_KEY) as Page | null);
+	let page = $derived(
+		pinned && pages.includes(pinned) ? pinned : pages[pageIndex % pages.length]!
+	);
 	// ページごとの見出し・説明・右上の名前
 	let PAGE_TITLE = $derived<Record<Page, { title: string; note: string; tab: string }>>({
 		env: {
@@ -105,7 +109,7 @@
 			tab: 'カメラ'
 		}
 	});
-	// ページは自動で切り替える。名前を押したらそのページにして、しばらく止める
+	// ページは PAGE_MS ごとに自動で切り替える。名前を押すとそのページで固定し、「自動」で戻す
 	let pageTimer: ReturnType<typeof setTimeout> | undefined;
 	function schedulePage(ms: number) {
 		clearTimeout(pageTimer);
@@ -114,9 +118,15 @@
 			schedulePage(PAGE_MS);
 		}, ms);
 	}
-	function showPage(p: Page) {
-		pageIndex = pages.indexOf(p);
-		schedulePage(MANUAL_HOLD_MS);
+	function pinPage(p: Page) {
+		pinned = p;
+		localStorage.setItem(PIN_KEY, p);
+	}
+	function unpin() {
+		pageIndex = Math.max(0, pages.indexOf(page)); // いまのページから続ける
+		pinned = null;
+		localStorage.removeItem(PIN_KEY);
+		schedulePage(PAGE_MS);
 	}
 	$effect(() => {
 		const i = pages.indexOf(startPage as Page);
@@ -295,8 +305,8 @@
 				<!-- みちびき災危通報を受けているか（最後に受けた時刻と、24 時間の件数） -->
 				<span class="mt-1 text-[17px] text-muted"
 					>みちびき災危通報　{qzss.last_received
-						? `最後の受信 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
-						: '24時間 受信なし'}</span
+						? `最後の通報 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
+						: '24時間 通報なし'}</span
 				>
 			{/if}
 		</div>
@@ -332,7 +342,7 @@
 	<section
 		class="card absolute right-4 bottom-4 flex flex-col {side ? 'top-[136px] left-[calc(50%+8px)]' : 'left-4 h-[468px]'}"
 	>
-		<header class="flex items-center justify-between border-b border-rule px-8 py-2">
+		<header class="flex items-center justify-between gap-4 border-b border-rule py-2 {side ? 'px-6' : 'px-8'}">
 			<!-- 見出しと、何を出しているかの説明 -->
 			<h1 class="m-0 flex items-baseline gap-5 font-bold whitespace-nowrap text-brand {side ? 'text-[32px]' : 'text-[38px]'}">
 				{PAGE_TITLE[page].title}{#if !side}<small class="text-[22px] font-normal text-muted"
@@ -341,16 +351,26 @@
 			</h1>
 			<div class="flex items-center gap-6">
 				{#if pages.length > 1}
-					<!-- ページの一覧。いま出しているページに色を付ける。押すとそのページに切り替わる -->
+					<!-- ページの一覧。いま出しているページに色を付ける。押すとそのページで固定、「自動」で切り替えに戻る -->
 					<span class="flex gap-1 rounded-full bg-head p-1" role="group" aria-label="ページ">
+						<button
+							type="button"
+							class="cursor-pointer rounded-full py-1.5 font-medium whitespace-nowrap {side ? 'px-3 text-[20px]' : 'px-5 text-[22px]'} {pinned
+								? 'text-muted hover:bg-plate'
+								: 'bg-plate text-brand shadow-[0_1px_4px_rgb(0_40_60/0.2)]'}"
+							aria-pressed={!pinned}
+							title="{PAGE_MS / 1000} 秒ごとに切り替える"
+							onclick={unpin}>{pinned || side ? '自動' : `自動 ${PAGE_MS / 1000}秒`}</button
+						>
 						{#each pages as p (p)}
 							<button
 								type="button"
-								class="cursor-pointer rounded-full px-6 py-1.5 text-[24px] font-medium whitespace-nowrap {p === page
+								class="cursor-pointer rounded-full py-1.5 font-medium whitespace-nowrap {side ? 'px-4 text-[22px]' : 'px-6 text-[24px]'} {p === page
 									? 'bg-brand text-white'
 									: 'text-muted hover:bg-plate'}"
 								aria-pressed={p === page}
-								onclick={() => showPage(p)}>{PAGE_TITLE[p].tab}</button
+								onclick={() => pinPage(p)}
+								>{PAGE_TITLE[p].tab}{#if pinned === p}<small class="ml-1 text-[15px]">固定</small>{/if}</button
 							>
 						{/each}
 					</span>

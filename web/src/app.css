@@ -51,8 +51,9 @@ body {
 	box-sizing: border-box;
 	width: max-content; /* 文字の幅に合わせる（地図の端や拡大・縮小で縮まないように） */
 	max-width: none;
-	align-items: baseline;
-	gap: 10px;
+	flex-direction: column;
+	align-items: flex-start;
+	gap: 2px;
 	padding: 4px 16px;
 	border: 0;
 	border-radius: 10px;
@@ -61,8 +62,15 @@ body {
 	color: var(--color-brand);
 	font: inherit;
 	font-size: 34px;
+	line-height: 1.3; /* 地図の 20px の行の高さを受け継ぐと、文字が白い札からはみ出す */
 	font-weight: 700;
+	text-align: left;
 	white-space: nowrap;
+}
+.office-pin-name {
+	display: flex;
+	align-items: baseline;
+	gap: 10px;
 }
 .office-pin-label small {
 	font-size: 18px;
@@ -70,31 +78,16 @@ body {
 	letter-spacing: 0.08em;
 	color: var(--color-muted);
 }
-
-/* 印を押したときの、拠点の名前と住所の吹き出し */
-.office-popup .maplibregl-popup-content {
-	padding: 14px 22px;
-	border-radius: 12px;
-	background: #fff;
-	box-shadow: 0 4px 16px rgb(0 40 60 / 0.25);
+/* 住所は、印を押したときだけ札の中に出す（吹き出しを別に出すと札と 2 つ並んでしまうため） */
+.office-pin-address {
+	display: none;
+	padding-bottom: 4px;
 	color: var(--color-fg);
-	font-family: var(--font-sans);
-}
-.office-popup .maplibregl-popup-content > div {
-	display: flex;
-	flex-direction: column;
-	gap: 4px;
-}
-.office-popup .maplibregl-popup-content b {
-	font-size: 30px;
-	line-height: 1.25;
-	font-weight: 700;
-	color: var(--color-brand);
-}
-.office-popup .maplibregl-popup-content span {
 	font-size: 22px;
-	line-height: 1.35;
-	white-space: nowrap;
+	font-weight: 500;
+}
+.office-pin-label.open .office-pin-address {
+	display: block;
 }
 
 /* 拡大・縮小のボタン（左上）。大きめにする */

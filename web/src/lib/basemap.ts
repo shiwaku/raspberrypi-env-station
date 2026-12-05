@@ -79,7 +79,7 @@ export function basemapStyle(id: BasemapId): {
 	}
 }
 
-/** 空中写真だけの地図。空港の地図で使う（滑走路や海岸線が見てわかる） */
-export function photoStyle(): StyleSpecification {
-	return gsiRasterStyle('seamlessphoto', 'jpg', 'シームレス空中写真');
+/** 淡色地図だけの地図。空港の地図で使う */
+export function paleStyle(): StyleSpecification {
+	return gsiRasterStyle('pale', 'png', '淡色地図');
 }

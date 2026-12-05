@@ -4,8 +4,7 @@
 		LngLatBounds,
 		Map as MapLibreMap,
 		Marker,
-		NavigationControl,
-		Popup
+		NavigationControl
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
 	import type { Office, OfficeWeather } from './api.ts';
@@ -79,15 +78,11 @@
 		refreshOverlay();
 	});
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
-	// 印を押したときに出す、拠点の名前と住所の吹き出し（1 つだけ）
-	const popup = new Popup({
-		anchor: 'bottom',
-		offset: 72, // ピンの頭の上に出す
-		closeButton: false,
-		closeOnClick: true,
-		maxWidth: 'none',
-		className: 'office-popup'
-	});
+	// 拠点の名前の札。印を押すと、その拠点の札だけ住所まで広げる
+	const labels: HTMLElement[] = [];
+	function openLabel(target: HTMLElement | null) {
+		for (const l of labels) l.classList.toggle('open', l === target);
+	}
 
 	$effect(() => {
 		mapRef?.setPixelRatio(window.devicePixelRatio * scale);
@@ -119,23 +114,10 @@
 		});
 	}
 
-	function popupContent(o: Office): HTMLElement {
-		const el = document.createElement('div');
-		const title = document.createElement('b');
-		title.textContent = o.title || o.name;
-		el.append(title);
-		if (o.address) {
-			const addr = document.createElement('span');
-			addr.textContent = o.address;
-			el.append(addr);
-		}
-		return el;
-	}
-
 	function scheduleReturn() {
 		clearTimeout(idleTimer);
 		idleTimer = setTimeout(() => {
-			popup.remove();
+			openLabel(null);
 			overview(true);
 		}, IDLE_MS);
 	}
@@ -182,10 +164,12 @@
 		map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
 		for (const o of offices) {
+			// 拠点の名前の札はピンの右に出す
+			const label = document.createElement('button');
 			const fly = (e: Event) => {
 				e.stopPropagation();
 				map.flyTo({ center: [o.longitude, o.latitude], zoom: o.zoom, duration: 1500 });
-				popup.setLngLat([o.longitude, o.latitude]).setDOMContent(popupContent(o)).addTo(map);
+				openLabel(label);
 				scheduleReturn();
 			};
 			// よくある地図のピン（MapLibre の標準の印）。先が拠点の位置を指す
@@ -194,18 +178,27 @@
 				.addTo(map);
 			pin.getElement().classList.add('office-pin');
 			pin.getElement().addEventListener('click', fly);
-			// 拠点の名前の札はピンの右に出す
-			const label = document.createElement('button');
 			label.type = 'button';
 			label.className = 'office-pin office-pin-label';
-			label.textContent = o.title || o.name; // 札は正式な名前（札幌本社 など）。無ければ name
+			const name = document.createElement('span');
+			name.className = 'office-pin-name';
+			name.textContent = o.title || o.name; // 札は正式な名前（札幌本社 など）。無ければ name
 			if (o.label) {
 				const small = document.createElement('small');
 				small.textContent = o.label;
-				label.append(small);
+				name.append(small);
+			}
+			label.append(name);
+			if (o.address) {
+				const addr = document.createElement('span');
+				addr.className = 'office-pin-address';
+				addr.textContent = o.address;
+				label.append(addr);
 			}
 			label.addEventListener('click', fly);
-			new Marker({ element: label, anchor: 'left', offset: [24, -48] })
+			labels.push(label);
+			// 札の上の端をピンの頭の高さにそろえ、住所を出すときは下へ広げる
+			new Marker({ element: label, anchor: 'top-left', offset: [24, -74] })
 				.setLngLat([o.longitude, o.latitude])
 				.addTo(map);
 		}
@@ -216,6 +209,8 @@
 		map.on('movestart', (e) => {
 			if (e.originalEvent) scheduleReturn();
 		});
+		// 地図のほかの所を押したら住所を閉じる
+		map.on('click', () => openLabel(null));
 		// ウィンドウの大きさが変わったら、全体の位置を取り直す
 		map.on('resize', () => overview(false));
 		map.on('zoomstart', (e) => {
