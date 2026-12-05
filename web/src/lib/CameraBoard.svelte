@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { Camera } from './api.ts';
+	import { cameraId as idOf, chooseCamera, currentCamera } from './cameraChoice.svelte.ts';
 
 	// 表示板の「カメラ」のページ。拠点（name）ごとに 1 つの枠を並べ、
 	// 枠の中のボタンでその拠点の近くのカメラ（YouTube のライブ配信）を切り替える。
@@ -20,7 +21,6 @@
 		c.youtube_video
 			? `https://www.youtube.com/embed/${encodeURIComponent(c.youtube_video)}?${PARAMS}`
 			: `https://www.youtube.com/embed/live_stream?channel=${encodeURIComponent(c.youtube_channel)}&${PARAMS}`;
-	const idOf = (c: Camera) => c.youtube_video || c.youtube_channel;
 
 	// 設定に書いた順のまま、拠点ごとにまとめる
 	let groups = $derived.by(() => {
@@ -33,15 +33,8 @@
 		return out;
 	});
 
-	// 拠点ごとに選んだカメラ。ブラウザを開き直しても残す
-	const KEY = 'env-dashboard:camera';
-	let chosen = $state<Record<string, string>>(JSON.parse(localStorage.getItem(KEY) ?? '{}'));
-	function choose(name: string, c: Camera) {
-		chosen[name] = idOf(c);
-		localStorage.setItem(KEY, JSON.stringify(chosen));
-	}
-	const current = (g: { name: string; list: Camera[] }) =>
-		g.list.find((c) => idOf(c) === chosen[g.name]) ?? g.list[0]!;
+	// 拠点ごとに選んだカメラ（拠点の地図のカメラの印からも選べる）
+	const current = (g: { name: string; list: Camera[] }) => currentCamera(g.list, g.name)!;
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
@@ -82,7 +75,7 @@
 										? 'bg-brand text-white'
 										: 'bg-head text-fg hover:bg-rule'}"
 									aria-pressed={cam === c}
-									onclick={() => choose(g.name, cam)}>{cam.title || cam.name}</button
+									onclick={() => chooseCamera(cam)}>{cam.title || cam.name}</button
 								>
 							{/each}
 						</div>

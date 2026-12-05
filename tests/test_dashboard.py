@@ -205,6 +205,42 @@ def test_parse_cameras_rejects_bad(camera):
         parse_config({"dashboard": {"cameras": [camera]}})
 
 
+def test_parse_camera_position():
+    cfg = parse_config(
+        {
+            "dashboard": {
+                "cameras": [
+                    {
+                        "name": "東京",
+                        "youtube_video": "abc",
+                        "latitude": 35.6995,
+                        "longitude": 139.7653,
+                    },
+                    {"name": "東京", "youtube_video": "def"},  # 位置は書かなくてよい
+                ]
+            }
+        }
+    )
+    with_pos, without = cfg.dashboard.cameras
+    assert (with_pos.latitude, with_pos.longitude) == (35.6995, 139.7653)
+    assert without.latitude is None and without.longitude is None
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        {"latitude": 35.7},  # 片方だけ
+        {"longitude": 139.7},
+        {"latitude": 95, "longitude": 139.7},  # 範囲外
+        {"latitude": 35.7, "longitude": 200},
+    ],
+)
+def test_parse_camera_position_rejects_bad(position):
+    camera = {"name": "東京", "youtube_video": "abc", **position}
+    with pytest.raises(ValueError):
+        parse_config({"dashboard": {"cameras": [camera]}})
+
+
 def test_parse_cameras_limits():
     def cams(*names: str) -> dict:
         return {
