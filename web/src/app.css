@@ -77,6 +77,33 @@ body {
 	color: var(--color-led-dim);
 }
 
+/* 印を押したときの、拠点の名前と住所の吹き出し */
+.office-popup .maplibregl-popup-content {
+	display: flex;
+	flex-direction: column;
+	gap: 6px;
+	padding: 12px 20px;
+	border: 2px solid var(--color-led-amber);
+	border-radius: 0;
+	background: rgb(13 13 13 / 0.95);
+	color: var(--color-led-white);
+	font-family: var(--font-dot);
+}
+.office-popup .maplibregl-popup-content b {
+	font-size: 32px;
+	font-weight: normal;
+	letter-spacing: 0.1em;
+	color: var(--color-led-amber);
+}
+.office-popup .maplibregl-popup-content span {
+	font-family: 'Noto Sans CJK JP', sans-serif;
+	font-size: 22px;
+	white-space: nowrap;
+}
+.office-popup.maplibregl-popup-anchor-bottom .maplibregl-popup-tip {
+	border-top-color: var(--color-led-amber);
+}
+
 /* 拡大・縮小のボタン（左上）。暗い地図に合わせて大きめにする */
 .maplibregl-ctrl-top-left .maplibregl-ctrl-group {
 	margin: 16px 0 0 16px !important;

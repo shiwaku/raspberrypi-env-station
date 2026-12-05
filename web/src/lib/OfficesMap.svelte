@@ -4,7 +4,8 @@
 		LngLatBounds,
 		Map as MapLibreMap,
 		Marker,
-		NavigationControl
+		NavigationControl,
+		Popup
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
 	import type { Office, OfficeWeather } from './api.ts';
@@ -43,6 +44,15 @@
 	let container: HTMLDivElement;
 	let mapRef: MapLibreMap | undefined;
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
+	// 印を押したときに出す、拠点の名前と住所の吹き出し（1 つだけ）
+	const popup = new Popup({
+		anchor: 'bottom',
+		offset: 30,
+		closeButton: false,
+		closeOnClick: true,
+		maxWidth: 'none',
+		className: 'office-popup'
+	});
 
 	$effect(() => {
 		mapRef?.setPixelRatio(window.devicePixelRatio * scale);
@@ -74,9 +84,25 @@
 		});
 	}
 
+	function popupContent(o: Office): HTMLElement {
+		const el = document.createElement('div');
+		const title = document.createElement('b');
+		title.textContent = o.title || o.name;
+		el.append(title);
+		if (o.address) {
+			const addr = document.createElement('span');
+			addr.textContent = o.address;
+			el.append(addr);
+		}
+		return el;
+	}
+
 	function scheduleReturn() {
 		clearTimeout(idleTimer);
-		idleTimer = setTimeout(() => overview(true), IDLE_MS);
+		idleTimer = setTimeout(() => {
+			popup.remove();
+			overview(true);
+		}, IDLE_MS);
 	}
 
 	// 背景地図を切り替える（拠点の印は DOM なので消えない）
@@ -116,7 +142,6 @@
 			const el = document.createElement('button');
 			el.type = 'button';
 			el.className = 'office-pin';
-			el.title = `${o.name}に寄る`;
 			el.innerHTML = '<span class="office-marker"></span><span class="office-pin-label"></span>';
 			const label = el.querySelector<HTMLElement>('.office-pin-label')!;
 			label.textContent = o.name;
@@ -128,6 +153,7 @@
 			el.addEventListener('click', (e) => {
 				e.stopPropagation();
 				map.flyTo({ center: [o.longitude, o.latitude], zoom: o.zoom, duration: 1500 });
+				popup.setLngLat([o.longitude, o.latitude]).setDOMContent(popupContent(o)).addTo(map);
 				scheduleReturn();
 			});
 			// 印の中心（四角）を拠点の位置に合わせ、名前は右に出す

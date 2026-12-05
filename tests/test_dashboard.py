@@ -32,7 +32,14 @@ def server(tmp_path):
             "station": {"name": "オフィス", "latitude": 43.06, "longitude": 141.35},
             "dashboard": {
                 "offices": [
-                    {"name": "札幌", "label": "SAPPORO", "latitude": 43.06, "longitude": 141.35},
+                    {
+                        "name": "札幌",
+                        "label": "SAPPORO",
+                        "title": "札幌本社",
+                        "address": "札幌市中央区",
+                        "latitude": 43.06,
+                        "longitude": 141.35,
+                    },
                     {"name": "東京", "latitude": 35.68, "longitude": 139.77, "zoom": 11},
                 ]
             },
@@ -58,8 +65,24 @@ def test_config(server):
     body = get_json(f"{server}/api/config")
     assert body["station"] == {"name": "オフィス", "latitude": 43.06, "longitude": 141.35}
     assert body["offices"] == [
-        {"name": "札幌", "label": "SAPPORO", "latitude": 43.06, "longitude": 141.35, "zoom": 12},
-        {"name": "東京", "label": "", "latitude": 35.68, "longitude": 139.77, "zoom": 11},
+        {
+            "name": "札幌",
+            "label": "SAPPORO",
+            "title": "札幌本社",
+            "address": "札幌市中央区",
+            "latitude": 43.06,
+            "longitude": 141.35,
+            "zoom": 12,
+        },
+        {
+            "name": "東京",
+            "label": "",
+            "title": "",
+            "address": "",
+            "latitude": 35.68,
+            "longitude": 139.77,
+            "zoom": 11,
+        },
     ]
 
 
@@ -125,7 +148,15 @@ def test_offices_default_to_station(tmp_path):
     try:
         body = get_json(f"http://127.0.0.1:{srv.server_address[1]}/api/config")
         assert body["offices"] == [
-            {"name": "オフィス", "latitude": 43.06, "longitude": 141.35, "label": "", "zoom": 12}
+            {
+                "name": "オフィス",
+                "latitude": 43.06,
+                "longitude": 141.35,
+                "label": "",
+                "title": "",
+                "address": "",
+                "zoom": 12,
+            }
         ]
     finally:
         srv.shutdown()

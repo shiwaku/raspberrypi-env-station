@@ -34,6 +34,8 @@ class Office:
     latitude: float
     longitude: float
     label: str = ""  # 地図の札に添える英字（SAPPORO など）
+    title: str = ""  # 印を押したときに出す正式な名前（札幌本社 など）。空なら name
+    address: str = ""  # 印を押したときに出す住所
     # MapLibre のズーム。512px のタイルが基準なので、地理院タイル（256px）のズームより 1 小さい
     zoom: float = 12
     weather: WeatherArea | None = None  # 天気予報と警報・注意報（気象庁）
@@ -86,6 +88,8 @@ def parse_office(data: dict[str, Any]) -> Office:
         latitude=lat,
         longitude=lon,
         label=str(data.get("label", "")),
+        title=str(data.get("title", "")),
+        address=str(data.get("address", "")),
         zoom=zoom,
         weather=parse_weather_area(data.get("weather")),
     )

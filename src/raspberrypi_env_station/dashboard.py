@@ -58,6 +58,8 @@ def offices(config: Config, st: dict[str, Any] | None) -> list[dict[str, Any]]:
             {
                 "name": o.name,
                 "label": o.label,
+                "title": o.title,
+                "address": o.address,
                 "latitude": o.latitude,
                 "longitude": o.longitude,
                 "zoom": o.zoom,
@@ -66,7 +68,7 @@ def offices(config: Config, st: dict[str, Any] | None) -> list[dict[str, Any]]:
         ]
     if st is None:
         return []
-    return [{**st, "label": "", "zoom": 12}]
+    return [{**st, "label": "", "title": "", "address": "", "zoom": 12}]
 
 
 def latest(conn: sqlite3.Connection | None) -> dict[str, Any]:
