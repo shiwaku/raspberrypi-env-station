@@ -17,6 +17,7 @@
 		type WeatherResponse
 	} from '#lib/api.ts';
 	import {
+		CO2_LIMIT,
 		CO2_STATUS,
 		co2Level,
 		HUMIDITY_RANGE,
@@ -188,6 +189,7 @@
 			status: co2 == null ? '受信なし' : CO2_STATUS[co2Level(co2)],
 			valueClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
 			statusClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
+			standard: `${CO2_LIMIT.toLocaleString()} ppm 未満`,
 			big: true
 		},
 		{
@@ -198,6 +200,7 @@
 			valueClass: temp == null ? 'text-muted' : 'text-fg',
 			statusClass:
 				temp == null ? 'text-muted' : inRange(temp, TEMP_RANGE) ? 'text-ok' : 'text-warn',
+			standard: `${TEMP_RANGE[0]}〜${TEMP_RANGE[1]} ℃`,
 			big: false
 		},
 		{
@@ -212,11 +215,12 @@
 					: inRange(humidity, HUMIDITY_RANGE)
 						? 'text-ok'
 						: 'text-warn',
+			standard: `${HUMIDITY_RANGE[0]}〜${HUMIDITY_RANGE[1]} %`,
 			big: false
 		}
 	]);
 
-	const GRID = 'grid grid-cols-[170px_1fr_110px_330px] items-center px-9';
+	const GRID = 'grid grid-cols-[150px_1fr_100px_230px_250px] items-center px-9';
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
@@ -278,7 +282,7 @@
 				<div class="{GRID} bg-head py-2 text-[22px] font-medium text-muted">
 					<span>項目</span><span class="text-right">現在</span><span></span><span class="pl-9"
 						>状態</span
-					>
+					><span>基準<small class="ml-1 text-[16px]">（建築物衛生法）</small></span>
 				</div>
 				{#each rows as row, i (row.key)}
 					<div
@@ -301,6 +305,7 @@
 							class="pl-9 font-bold {row.big ? 'text-[52px]' : 'text-[40px]'} {row.statusClass}"
 							>{row.status}</span
 						>
+						<span class="text-[28px] font-medium text-muted tabular-nums">{row.standard}</span>
 					</div>
 				{/each}
 			</div>
