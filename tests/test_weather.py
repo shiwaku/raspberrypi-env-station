@@ -73,16 +73,23 @@ def test_summarize_picks_current_and_upcoming():
     s = summarize(f, w, at("13:00"))
     assert s["weather"] == {"text": "晴れ後雨", "label": "今日"}
     assert s["pop"] == {"value": 20, "label": "１２時から１８時まで"}
-    # 昼の発表には今日の午前が無い
-    assert s["pop_halves"] == {"day": "今日", "am": None, "pm": 20}
+    # 6 時間ごとの降水確率は、まだ終わっていない時間帯から明日の 24 時まで
+    assert [(b["day"], b["start"], b["end"], b["value"]) for b in s["pop_blocks"]] == [
+        ("今日", 12, 18, 20),
+        ("今日", 18, 24, 50),
+        ("明日", 0, 6, 90),
+        ("明日", 6, 12, 70),
+        ("明日", 12, 18, 50),
+        ("明日", 18, 24, 40),
+    ]
     assert s["high"] == {"value": 7, "label": "今日日中"}
     assert s["low"] == {"value": 6, "label": "明日朝"}
     assert s["warnings"] == [{"name": "雷注意報", "status": "継続", "level": "advisory"}]
     # 夕方になると、降水確率と最高気温は次の時間帯に進む
     later = summarize(f, w, at("19:00"))
     assert later["pop"]["label"] == "１８時から００時まで"
-    # 今日の午後が終わったら、明日の午前・午後
-    assert later["pop_halves"] == {"day": "明日", "am": 70, "pm": 50}
+    # 今日の 12〜18 時が終わったら、今夜の分から
+    assert [(b["day"], b["start"]) for b in later["pop_blocks"]][:2] == [("今日", 18), ("明日", 0)]
     assert later["high"]["label"] == "明日日中"
 
 

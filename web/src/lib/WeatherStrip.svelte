@@ -7,6 +7,8 @@
 	let { name, weather }: { name: string; weather: OfficeWeather } = $props();
 
 	let warn = $derived(warningText(weather));
+	// 帯に収まるのは 5 つまで（昼は明日の 18〜24 時が入らない）
+	let blocks = $derived((weather.pop_blocks ?? []).slice(0, 5));
 	const TONE = {
 		green: 'text-ok',
 		amber: 'text-warn',
@@ -17,7 +19,7 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_268px_172px_204px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_236px_156px_306px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
@@ -43,20 +45,23 @@
 			{weather.low?.value ?? '—'}<small class="text-[22px] text-muted">℃</small></span
 		>
 	</div>
-	<div class="flex flex-col gap-0.5 border-r border-rule px-4 py-2">
-		{#if weather.pop_halves}
-			{@const ph = weather.pop_halves}
-			<!-- 午前・午後の降水確率（午後が終わったら明日の分） -->
-			<span class="truncate text-[20px] text-muted">降水確率・{ph.day}</span>
-			<span class="flex items-baseline gap-2 text-[30px] leading-tight font-bold whitespace-nowrap tabular-nums">
-				{#each [['午前', ph.am], ['午後', ph.pm]] as const as [label, v] (label)}
-					<span
-						><small class="mr-1 text-[16px] font-medium text-muted">{label}</small>{v ?? '—'}<small
-							class="text-[18px] text-muted">{v == null ? '' : '%'}</small
-						></span
-					>
+	<div class="flex flex-col border-r border-rule px-3 py-2">
+		{#if blocks.length}
+			<!-- 6 時間ごとの降水確率（今の時間帯から先）。日が変わるところに「明日」と出す -->
+			<span class="text-[16px] leading-none text-muted">降水確率</span>
+			<div class="mt-1 flex">
+				{#each blocks as b, i (`${b.day}-${b.start}`)}
+					<div class="flex w-[56px] flex-col leading-none">
+						<span class="h-[15px] text-[14px] font-medium text-brand"
+							>{i === 0 || blocks[i - 1]!.day !== b.day ? b.day : ''}</span
+						>
+						<span class="mt-0.5 text-[14px] text-muted tabular-nums">{b.start}-{b.end}時</span>
+						<span class="mt-1 text-[28px] font-bold tabular-nums"
+							>{b.value}<small class="text-[14px] font-medium text-muted">%</small></span
+						>
+					</div>
 				{/each}
-			</span>
+			</div>
 		{:else}
 			<span class="truncate text-[20px] text-muted">降水確率</span>
 			<span class="text-[32px] leading-tight font-bold whitespace-nowrap tabular-nums"
