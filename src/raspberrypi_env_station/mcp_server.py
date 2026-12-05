@@ -166,7 +166,7 @@ def aircraft(api: Dashboard, args: dict[str, Any]) -> Any:
         },
         "aircraft": rows if include_ground else airborne,
         "units": "alt は気圧高度 ft、gs は対地速度 kt、vrate は ft/分、track は真方位の度",
-        "attribution": "ADS-B 受信データ（adsb.lol は ODbL、adsb.fi は非商用のみ）",
+        "attribution": "ADS-B 受信データ（adsb.lol、ODbL）",
     }
 
 

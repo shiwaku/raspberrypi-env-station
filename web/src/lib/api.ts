@@ -114,7 +114,7 @@ export interface WeatherResponse {
 /** 空港のまわりの機体（/api/aircraft/{空港}）。japan-airport-live の API と同じ形 */
 export interface AircraftResponse {
 	airport: string;
-	source: 'adsb.lol' | 'adsb.fi' | null; // まだ一度も取れていなければ null
+	source: 'adsb.lol' | null; // まだ一度も取れていなければ null
 	now: number | null; // データの時刻（UNIX ミリ秒）
 	fetchedAt: number | null; // env-dashboard が取った時刻（UNIX ミリ秒）
 	quota: { remaining: number; limit: number; resetAt: number } | null; // adsb.lol の残り
