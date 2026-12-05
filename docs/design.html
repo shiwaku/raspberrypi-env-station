@@ -442,7 +442,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
             <text x="106" y="156">着陸へ <tspan font-size="13" font-weight="700" style="fill:#2563c9">0</tspan>　離陸後 <tspan font-size="13" font-weight="700" style="fill:#d4661c">1</tspan></text>
             <text x="8" y="174">次の着陸 JAL94</text>
           </g>
-          <text x="8" y="204" font-size="7" style="fill:#5b6862">航空機：adsb.lol・adsb.fi の ADS-B 受信データ</text>
+          <text x="8" y="204" font-size="7" style="fill:#5b6862">航空機：adsb.lol の ADS-B 受信データ</text>
         </g>
         <!-- カメラ -->
         <g transform="translate(664 0)">
@@ -481,7 +481,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
   <section>
     <div class="sec-head"><h2>システム構成</h2><span class="tag">入力 → Pi 上のプログラム → 出力</span></div>
     <div class="figure">
-      <svg viewBox="0 0 900 640" role="img" aria-label="SCD40 から env-station と SQLite へ、MAX-M10S から gnss-relay と qzss_dcr を通って通報の記録へ。気象庁 XML・ODPT・adsb.lol と adsb.fi は env-dashboard が取りに行き、SQLite と通報の記録もあわせて画面に配信する。Chromium が画面を開き、地理院タイル・気象庁の地図タイル・YouTube は Chromium が直接読む。env-mcp は env-dashboard の値を AI に渡す">
+      <svg viewBox="0 0 900 640" role="img" aria-label="SCD40 から env-station と SQLite へ、MAX-M10S から gnss-relay と qzss_dcr を通って通報の記録へ。気象庁 XML・ODPT・adsb.lol は env-dashboard が取りに行き、SQLite と通報の記録もあわせて画面に配信する。Chromium が画面を開き、地理院タイル・気象庁の地図タイル・YouTube は Chromium が直接読む。env-mcp は env-dashboard の値を AI に渡す">
         <defs>
           <marker id="ah" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow"/></marker>
           <marker id="ahm" viewBox="0 0 10 10" refX="9" refY="5" markerWidth="7" markerHeight="7" orient="auto-start-reverse"><path d="M0,0 L10,5 L0,10 z" class="arrow-muted"/></marker>
@@ -509,7 +509,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
         <text x="34" y="305" font-size="11" class="muted">東京メトロ・JAL・ANA の便</text>
 
         <rect x="20" y="322" width="180" height="46" rx="6" class="box"/>
-        <text x="34" y="342" font-size="13" font-weight="700">adsb.lol / adsb.fi</text>
+        <text x="34" y="342" font-size="13" font-weight="700">adsb.lol</text>
         <text x="34" y="359" font-size="11" class="muted">ADS-B の受信データ</text>
 
         <rect x="20" y="378" width="180" height="36" rx="6" class="box-plan"/>
@@ -550,7 +550,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
         <text x="390" y="238" font-size="11" class="mono muted">127.0.0.1:8080 だけで配信</text>
         <text x="264" y="262" font-size="12" class="muted">気象庁のフィードを 2 分ごとに見て、拠点の新しい電文だけ取る</text>
         <text x="264" y="284" font-size="12" class="muted">ODPT を 5 分ごとに取る（地下鉄の運行、出発便）</text>
-        <text x="264" y="306" font-size="12" class="muted">ADS-B を空港ごとに 30 秒ごとに取る（adsb.lol → adsb.fi）</text>
+        <text x="264" y="306" font-size="12" class="muted">ADS-B を空港ごとに 6 分ごとに取る（adsb.lol）</text>
         <text x="264" y="328" font-size="12" class="muted">計測値（SQLite）と災危通報（JSONL）を読む</text>
         <text x="264" y="350" font-size="12" class="muted">画面のファイルと API を返す</text>
         <text x="264" y="370" font-size="11" class="muted">API：latest・series・weather・transit・aircraft・qzss</text>
@@ -613,8 +613,8 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
     <div class="callout">
       <h3>地図と外のデータの使い方</h3>
       <p>背景地図は国土地理院の地図を使い、淡色地図（地理院タイル）・標準地図（最適化ベクトルタイル）・空中写真（シームレス空中写真）を左上のボタンで切り替える。API キーは要らない。既定は淡色地図で、色が薄いので気象庁の地図を重ねても見やすい。Pi には地図データを置かず、Chromium が Wi-Fi 経由で直接読む。地図の隅に出典を出す。</p>
-      <p>気象庁の地図タイル（高解像度降水ナウキャスト・解析積雪深・解析降雪量）は、気象庁サイトの「雨雲の動き」「今後の雪」用で、公開 API としての仕様は示されていない。重ねるのはボタンを押したときだけで、既定は「なし」。利用規約と出典表示の確認は <a href="https://github.com/shiwaku/raspberrypi-env-station/issues/7">#7</a> に残っている。</p>
-      <p>ODPT の運行情報は、規約に合わせて出典・データの時刻・正確性を保証しないこと・問い合わせ先を画面に出し、Pi の外へ配り直さない。ADS-B は adsb.lol（1 日 500 回まで）を先に使い、残りが少なくなったら adsb.fi（非商用に限る）に切り替える。オフィスでの常時表示が「非商用」に入るかは <a href="https://github.com/shiwaku/raspberrypi-env-station/issues/37">#37</a> で確かめる。</p>
+      <p>気象庁の地図タイル（高解像度降水ナウキャスト・解析積雪深・解析降雪量）は、気象庁サイトの「雨雲の動き」「今後の雪」用で、公開 API としての仕様は示されていない。重ねるのはボタンを押したときだけで、既定は「なし」。出典は「気象庁ホームページ（雨雲の動き・今後の雪）を加工して作成」と地図の右下に出している。</p>
+      <p>ODPT の運行情報は、規約に合わせて出典・データの時刻・正確性を保証しないこと・問い合わせ先を画面に出し、Pi の外へ配り直さない。ADS-B は adsb.lol（データは ODbL）だけから取る。1 日 500 回までなので、空港 2 つなら 1 空港 6 分ごとに取る。adsb.fi は非商用に限るので使わない。</p>
     </div>
   </section>
 
@@ -738,7 +738,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
       <div class="card">
         <h3>配信と取得（稼働中）</h3>
         <p class="mono" style="font-size:13px">env-dashboard</p>
-        <p>画面のファイルと API を <code>127.0.0.1:8080</code> だけで配信し、共用 Wi-Fi の他の入居者からは開けない。気象庁 XML（2 分ごと）・ODPT（5 分ごと）・ADS-B（30 秒ごと）を中で取り、手元の値を返す。</p>
+        <p>画面のファイルと API を <code>127.0.0.1:8080</code> だけで配信し、共用 Wi-Fi の他の入居者からは開けない。気象庁 XML（2 分ごと）・ODPT（5 分ごと）・ADS-B（空港ごとに 6 分ごと）を中で取り、手元の値を返す。</p>
       </div>
       <div class="card">
         <h3>表示板の画面（稼働中）</h3>
@@ -748,7 +748,7 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
       <div class="card">
         <h3>AI から読む（稼働中）</h3>
         <p class="mono" style="font-size:13px">env-mcp</p>
-        <p>env-dashboard の値を Claude などの AI に渡す MCP サーバー。道具は <code>current_readings</code>・<code>reading_history</code>・<code>weather</code>・<code>transit</code>・<code>aircraft</code> で、読むだけ。標準入出力で話すので、PC から SSH 越しに起動し、Pi をネットワークに開かない。災危通報はまだ読めない（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/52">#52</a>）。</p>
+        <p>env-dashboard の値を Claude などの AI に渡す MCP サーバー。道具は <code>current_readings</code>・<code>reading_history</code>・<code>weather</code>・<code>transit</code>・<code>aircraft</code>・<code>qzss</code>（災危通報）・<code>gnss</code>（衛星の受信のようす）で、読むだけ。標準入出力で話すので、PC から SSH 越しに起動し、Pi をネットワークに開かない。</p>
       </div>
       <div class="card">
         <h3>自動起動（稼働中）</h3>
@@ -782,11 +782,11 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
           <tr><td>CO2・温度・湿度</td><td>SCD40（I2C 0x62）</td><td>env-station が 60 秒ごと</td><td><span class="pill ok">稼働中</span></td></tr>
           <tr><td>災危通報</td><td>MAX-M10S（I2C 0x42）</td><td>gnss-relay → qzss_dcr</td><td><span class="pill ok">稼働中</span></td></tr>
           <tr><td>天気予報・警報・注意報</td><td>気象庁 防災情報XML</td><td>env-dashboard が 2 分ごと</td><td><span class="pill ok">表示中</span></td></tr>
-          <tr><td>雨雲・積雪深・降雪量</td><td>気象庁の地図タイル</td><td>Chromium が直接（5 分ごとに時刻を確認）</td><td><span class="pill ok">表示中</span> 条件の確認は #7</td></tr>
+          <tr><td>雨雲・積雪深・降雪量</td><td>気象庁の地図タイル</td><td>Chromium が直接（5 分ごとに時刻を確認）</td><td><span class="pill ok">表示中</span> 出典を表示</td></tr>
           <tr><td>背景地図</td><td>国土地理院（地理院タイル・最適化ベクトルタイル）</td><td>Chromium が直接</td><td><span class="pill ok">表示中</span></td></tr>
           <tr><td>東京の地下鉄・新千歳⇔羽田の便</td><td>ODPT（東京メトロ・日本航空・全日空）</td><td>env-dashboard が 5 分ごと</td><td><span class="pill ok">表示中</span></td></tr>
           <tr><td>JR・札幌の鉄道</td><td>—</td><td>公式の機械可読データがない</td><td><span class="pill todo">出せない</span> #12</td></tr>
-          <tr><td>空港のまわりの飛行機</td><td>adsb.lol・adsb.fi</td><td>env-dashboard が空港ごとに 30 秒ごと</td><td><span class="pill ok">表示中</span> 条件の確認は #37</td></tr>
+          <tr><td>空港のまわりの飛行機</td><td>adsb.lol</td><td>env-dashboard が空港ごとに 6 分ごと（1 日 480 回まで）</td><td><span class="pill ok">表示中</span></td></tr>
           <tr><td>ライブカメラ</td><td>YouTube のライブ配信</td><td>Chromium が埋め込みで直接</td><td><span class="pill ok">表示中</span></td></tr>
         </tbody>
       </table>
@@ -820,11 +820,9 @@ svg .cable { stroke: var(--muted); stroke-width: 4; fill: none; stroke-linecap: 
     <div class="sec-head"><h2>これから</h2><span class="tag">2026-12-05 の時点</span></div>
     <p>計測・災危通報の受信・表示板は、家の Wi-Fi で自動起動して動いている。残っているのは次のこと。</p>
     <ol class="steps">
-      <li>大型モニターにつないで、全画面表示で見た目と Pi の負荷を確かめる（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/10">#10</a>・<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/9">#9</a>）。画面を作り直したり設定を変えたりしたときに、表示板が自分で読み直すようにする（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/48">#48</a>）。</li>
-      <li>表示板に GNSS の受信のようす（衛星の数と種類、位置）を出す（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/49">#49</a>）。</li>
-      <li>利用条件を確かめる：気象庁の地図タイル（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/7">#7</a>）、adsb.fi の「非商用」（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/37">#37</a>）。</li>
+      <li>大型モニターにつないで、全画面表示で見た目と Pi の負荷を確かめる（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/10">#10</a>・<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/9">#9</a>）。</li>
       <li>気象庁 XML の電文を記録に残し、地震・火山の情報も取る（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/8">#8</a>）。</li>
-      <li>カメラの動画 ID が変わっても映り続けるようにし（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/47">#47</a>）、カメラの位置を地図に出す（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/50">#50</a>）。</li>
+      <li>カメラの動画 ID が変わっても映り続けるようにする（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/47">#47</a>）。YouTube の利用規約に合うやり方を考え直している。</li>
       <li>コワーキングに持っていく前に、共用 Wi-Fi の条件と周辺機材を確かめ（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/2">#2</a>・<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/3">#3</a>）、Pi のパスワードと鍵のパスフレーズを変える（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/4">#4</a>）。<code>config.toml</code> と記録の控えを Pi の外に置く（<a href="https://github.com/shiwaku/raspberrypi-env-station/issues/51">#51</a>）。</li>
     </ol>
   </section>
