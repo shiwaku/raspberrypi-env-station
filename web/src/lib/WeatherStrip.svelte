@@ -16,7 +16,7 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_220px_168px_230px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_256px_160px_212px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
@@ -42,7 +42,7 @@
 			{@const ph = weather.pop_halves}
 			<!-- 午前・午後の降水確率（午後が終わったら明日の分） -->
 			<span class="truncate text-[20px] text-muted">降水確率・{ph.day}</span>
-			<span class="flex items-baseline gap-3 text-[32px] leading-tight font-bold whitespace-nowrap tabular-nums">
+			<span class="flex items-baseline gap-2 text-[30px] leading-tight font-bold whitespace-nowrap tabular-nums">
 				{#each [['午前', ph.am], ['午後', ph.pm]] as const as [label, v] (label)}
 					<span
 						><small class="mr-1 text-[16px] font-medium text-muted">{label}</small>{v ?? '—'}<small
