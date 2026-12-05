@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { airlineName } from './airlines.ts';
 	import AirportMap from './AirportMap.svelte';
 	import { COUNT_RADIUS_KM, type AirportLive } from './live.svelte.ts';
 	import { PHASE_TEXT } from './phase.ts';
@@ -67,9 +68,15 @@
 
 					{#if !stale && nextArrival(live)}
 						{@const r = nextArrival(live)!}
-						<div class="mt-3 flex items-baseline gap-3 text-[32px] tabular-nums">
+						<div class="mt-2 flex items-baseline gap-3 text-[32px] tabular-nums">
 							<span class="shrink-0 text-[24px] text-muted">次の着陸</span>
-							<span class="truncate text-arrive">{r.flight ?? r.reg ?? r.hex}</span>
+							<span class="flex min-w-0 flex-col leading-tight">
+								<span class="text-arrive">{r.flight ?? r.reg ?? r.hex}</span>
+								{#if airlineName(r.flight)}
+									<!-- 便名の先頭 3 文字から引いた会社名 -->
+									<span class="truncate text-[20px] text-fg">{airlineName(r.flight)}</span>
+								{/if}
+							</span>
 							<span class="ml-auto shrink-0 text-muted">{r.dist.toFixed(0)}<small class="text-[22px]">km</small></span>
 						</div>
 					{/if}
