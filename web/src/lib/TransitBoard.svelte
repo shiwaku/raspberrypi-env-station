@@ -23,11 +23,11 @@
 
 	const ROWS = 5;
 	const TONE: Record<Tone, string> = {
-		green: 'text-led-green',
-		amber: 'text-led-amber',
-		red: 'text-led-red',
-		dim: 'text-led-dim',
-		white: 'text-led-white'
+		green: 'text-ok',
+		amber: 'text-warn',
+		red: 'text-bad',
+		dim: 'text-muted',
+		white: 'text-fg'
 	};
 	const name = (code: string) => airports[code] ?? code;
 	const time = (iso: string | null) =>
@@ -52,32 +52,32 @@
 		style:grid-template-columns="repeat({tables.length}, 1fr) {trains.length ? '500px' : ''}"
 	>
 		{#each tables as table (table.key)}
-			<div class="flex min-h-0 flex-col overflow-hidden border-r-[3px] border-rule px-7 pt-2">
-				<div class="text-[34px] leading-[1.3] tracking-[0.12em]">{table.title}</div>
-				<div class="{FGRID} mt-1 bg-[#1b1b1b] px-2 py-1 text-[22px] tracking-[0.16em] text-[#c8c8c2]">
+			<div class="flex min-h-0 flex-col overflow-hidden border-r border-rule px-7 pt-3">
+				<div class="text-[30px] leading-[1.4] font-bold text-brand">{table.title}</div>
+				<div class="{FGRID} mt-1 bg-head px-2 py-1 text-[22px] text-muted">
 					<span>便名</span><span>定刻</span><span>変更</span><span>ゲート</span><span>状況</span>
 				</div>
 				{#each table.rows as row (row.number + row.scheduled)}
-					<div class="{FGRID} h-12 shrink-0 border-b-2 border-rule px-2 text-[32px] tabular-nums">
+					<div class="{FGRID} h-12 shrink-0 border-b border-rule px-2 text-[30px] font-medium tabular-nums">
 						<span>{row.number}</span>
 						<span>{row.scheduled}</span>
-						<span class="text-led-amber">{row.changed ?? ''}</span>
-						<span class="text-led-dim">{row.gate}</span>
+						<span class="text-warn">{row.changed ?? ''}</span>
+						<span class="text-muted">{row.gate}</span>
 						<span class="truncate {TONE[row.tone]}">{row.status}</span>
 					</div>
 				{:else}
-					<div class="px-2 pt-4 text-[30px] text-led-dim">これから出る便はありません</div>
+					<div class="px-2 pt-4 text-[30px] text-muted">これから出る便はありません</div>
 				{/each}
 			</div>
 		{/each}
 		{#if trains.length}
-			<div class="flex min-h-0 flex-col overflow-hidden px-7 pt-2">
-				<div class="text-[34px] leading-[1.3] tracking-[0.12em]">東京の地下鉄の運行</div>
-				<div class="mt-1 flex justify-between bg-[#1b1b1b] px-2 py-1 text-[22px] tracking-[0.16em] text-[#c8c8c2]">
+			<div class="flex min-h-0 flex-col overflow-hidden px-7 pt-3">
+				<div class="text-[30px] leading-[1.4] font-bold text-brand">東京の地下鉄の運行</div>
+				<div class="mt-1 flex justify-between bg-head px-2 py-1 text-[22px] text-muted">
 					<span>路線</span><span>運行</span>
 				</div>
 				{#each trainRows as row (row.name)}
-					<div class="flex h-12 shrink-0 items-center justify-between border-b-2 border-rule px-2 text-[32px]">
+					<div class="flex h-12 shrink-0 items-center justify-between border-b border-rule px-2 text-[32px]">
 						<span class="truncate">{row.name}</span>
 						<span class="shrink-0 pl-4 {TONE[row.tone]}">{row.status}</span>
 					</div>
@@ -86,9 +86,9 @@
 		{/if}
 	</div>
 	<!-- ODPT の規約で出す：出典・データの時刻・正確性を保証しないこと・問い合わせ先 -->
-	<div class="shrink-0 truncate border-t-2 border-rule px-9 py-1 font-sans text-[18px] text-led-dim">
+	<div class="shrink-0 truncate border-t border-rule px-8 py-1.5 text-[16px] text-muted">
 		{#if error && !flights.length && !trains.length}
-			<span class="text-led-amber">運行状況を取得できません。</span>
+			<span class="text-warn">運行状況を取得できません。</span>
 		{/if}
 		データ：公共交通オープンデータセンター（{sources.join('・')}）　{updated} 時点　正確性・完全性は保証されません{contact
 			? `　お問い合わせ：${contact}`

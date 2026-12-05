@@ -6,7 +6,7 @@
 		type GeoJSONSource
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
-	import { darkPaleStyle } from '../basemap.ts';
+	import { paleStyle } from '../basemap.ts';
 	import { phaseOf, type Aircraft } from './aircraft.ts';
 	import { COUNT_RADIUS_KM, type AirportLive } from './live.svelte.ts';
 	import { PHASE_COLOR } from './phase.ts';
@@ -96,7 +96,7 @@
 				.map(([hex, pts]) => ({
 					type: 'Feature' as const,
 					geometry: { type: 'LineString' as const, coordinates: pts.map((x) => x.p) },
-					properties: { color: colorByHex.get(hex) ?? '#8a8a84' }
+					properties: { color: colorByHex.get(hex) ?? '#8a979e' }
 				}))
 		});
 	}
@@ -125,7 +125,7 @@
 			attributionControl: false,
 			// 画面全体を CSS で拡大するので、その分だけ細かく描いてぼやけないようにする
 			pixelRatio: window.devicePixelRatio * scale,
-			style: darkPaleStyle()
+			style: paleStyle()
 		}));
 		m.addControl(new AttributionControl({ compact: false }), 'bottom-right');
 		// 表示板の大きさが決まってから（・変わったら）円がちょうど収まるよう合わせ直す
@@ -142,7 +142,7 @@
 				id: 'range',
 				type: 'line',
 				source: 'range',
-				paint: { 'line-color': '#8a8a84', 'line-opacity': 0.5, 'line-dasharray': [2, 2] }
+				paint: { 'line-color': '#005773', 'line-opacity': 0.6, 'line-dasharray': [2, 2] }
 			});
 			m.addSource('runways', {
 				type: 'geojson',
@@ -159,7 +159,7 @@
 				id: 'runways',
 				type: 'line',
 				source: 'runways',
-				paint: { 'line-color': '#eeeeea', 'line-width': 3 }
+				paint: { 'line-color': '#1d2b33', 'line-width': 3 }
 			});
 			m.addSource('trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 			m.addLayer({
@@ -191,4 +191,4 @@
 	});
 </script>
 
-<div bind:this={container} class="h-full w-full bg-black"></div>
+<div bind:this={container} class="h-full w-full bg-ink"></div>

@@ -60,15 +60,15 @@
 			x2={width}
 			y1={yLimit}
 			y2={yLimit}
-			stroke="#fff"
+			stroke="var(--color-fg)"
 			stroke-opacity="0.35"
 			stroke-width="2"
 			stroke-dasharray="2 6"
 		/>
 		{#each ticks as t (t.x)}
-			<text x={t.x} y={height - 4} font-size="24" fill="var(--color-led-dim)">{t.label}</text>
+			<text x={t.x} y={height - 4} font-size="24" fill="var(--color-muted)">{t.label}</text>
 		{/each}
-		<text x={width} y={height - 4} font-size="24" fill="var(--color-led-amber)" text-anchor="end"
+		<text x={width} y={height - 4} font-size="24" fill="var(--color-brand)" font-weight="700" text-anchor="end"
 			>今</text
 		>
 	</svg>

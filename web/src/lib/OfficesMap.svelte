@@ -184,17 +184,17 @@
 	});
 </script>
 
-<div class="relative h-full w-full overflow-hidden bg-black">
+<div class="relative h-full w-full overflow-hidden bg-ink">
 	<div bind:this={container} class="h-full w-full"></div>
 
 	<!-- 背景地図の切り替え（拡大・縮小のボタンの右） -->
-	<div class="absolute top-4 left-[84px] flex border-2 border-[#222] bg-plate/90 font-sans" role="group" aria-label="背景地図">
+	<div class="absolute top-4 left-[84px] flex overflow-hidden rounded-[10px] bg-plate shadow-[0_2px_8px_rgb(0_40_60/0.2)]" role="group" aria-label="背景地図">
 		{#each BASEMAPS as b (b.id)}
 			<button
 				type="button"
-				class="cursor-pointer px-4 py-1.5 text-[20px] tracking-[0.05em] {basemap === b.id
-					? 'bg-led-amber text-black'
-					: 'text-led-white hover:bg-[#222]'}"
+				class="cursor-pointer px-4 py-2 text-[20px] font-medium {basemap === b.id
+					? 'bg-brand text-white'
+					: 'text-fg hover:bg-head'}"
 				aria-pressed={basemap === b.id}
 				onclick={() => {
 					basemap = b.id;
@@ -207,7 +207,7 @@
 	{#if strips.length}
 		<!-- 気象の帯：拠点ごとに左右に並べる -->
 		<div
-			class="absolute inset-x-0 bottom-0 grid gap-1.5 border-t-[3px] border-[#222] bg-black"
+			class="absolute inset-x-0 bottom-0 grid gap-px border-t border-rule bg-rule"
 			style:height="{STRIP_H}px"
 			style:grid-template-columns="repeat({strips.length}, 1fr)"
 		>

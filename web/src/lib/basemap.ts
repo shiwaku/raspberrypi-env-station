@@ -7,7 +7,6 @@ setWorkerUrl(workerUrl);
 // 国土地理院の地理院タイル（淡色地図）。https://maps.gsi.go.jp/development/ichiran.html
 const GSI_ATTRIBUTION =
 	'<a href="https://maps.gsi.go.jp/development/ichiran.html" target="_blank">地理院タイル</a>';
-const TILES = 'https://cyberjapandata.gsi.go.jp/xyz/pale/{z}/{x}/{y}.png';
 
 const GSI_OPTIMAL_ATTRIBUTION =
 	'<a href="https://github.com/gsi-cyberjapan/optimal_bvmap" target="_blank">国土地理院最適化ベクトルタイル</a>';
@@ -35,7 +34,7 @@ function gsiRasterStyle(layer: string, ext: 'png' | 'jpg', name: string): StyleS
 			}
 		},
 		layers: [
-			{ id: 'bg', type: 'background', paint: { 'background-color': '#000' } },
+			{ id: 'bg', type: 'background', paint: { 'background-color': '#eef2f4' } },
 			{ id: 'gsi', type: 'raster', source: 'gsi' }
 		]
 	};
@@ -80,35 +79,7 @@ export function basemapStyle(id: BasemapId): {
 	}
 }
 
-/** 淡色地図の明るさを反転させた暗い背景地図。空港の地図で使う */
-export function darkPaleStyle(): StyleSpecification {
-	return {
-		version: 8,
-		sources: {
-			pale: {
-				type: 'raster',
-				tiles: [TILES],
-				tileSize: 256,
-				minzoom: 2,
-				maxzoom: 18,
-				attribution: GSI_ATTRIBUTION
-			}
-		},
-		layers: [
-			{ id: 'bg', type: 'background', paint: { 'background-color': '#000' } },
-			{
-				id: 'pale',
-				type: 'raster',
-				source: 'pale',
-				// 淡色地図の明るさを反転し（最小 > 最大）、色相を戻して暗い地図にする
-				paint: {
-					'raster-brightness-min': 0.74,
-					'raster-brightness-max': 0,
-					'raster-hue-rotate': 180,
-					'raster-saturation': -0.6,
-					'raster-contrast': 0.15
-				}
-			}
-		]
-	};
+/** 淡色地図だけの地図。空港の地図で使う */
+export function paleStyle(): StyleSpecification {
+	return gsiRasterStyle('pale', 'png', '淡色地図');
 }

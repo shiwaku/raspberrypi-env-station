@@ -186,8 +186,8 @@
 			value: co2 == null ? '—' : String(Math.round(co2)),
 			unit: 'ppm',
 			status: co2 == null ? '受信なし' : CO2_STATUS[co2Level(co2)],
-			valueClass: co2 == null ? 'text-led-dim' : LEVEL_TEXT[co2Level(co2)],
-			statusClass: co2 == null ? 'text-led-dim' : LEVEL_TEXT[co2Level(co2)],
+			valueClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
+			statusClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
 			big: true
 		},
 		{
@@ -195,9 +195,9 @@
 			value: fmt(temp, 1),
 			unit: '℃',
 			status: temp == null ? '—' : inRange(temp, TEMP_RANGE) ? '基準内' : '基準外',
-			valueClass: temp == null ? 'text-led-dim' : 'text-led-white',
+			valueClass: temp == null ? 'text-muted' : 'text-fg',
 			statusClass:
-				temp == null ? 'text-led-dim' : inRange(temp, TEMP_RANGE) ? 'text-led-green' : 'text-led-amber',
+				temp == null ? 'text-muted' : inRange(temp, TEMP_RANGE) ? 'text-ok' : 'text-warn',
 			big: false
 		},
 		{
@@ -205,13 +205,13 @@
 			value: fmt(humidity, 0),
 			unit: '%',
 			status: humidity == null ? '—' : inRange(humidity, HUMIDITY_RANGE) ? '基準内' : '基準外',
-			valueClass: humidity == null ? 'text-led-dim' : 'text-led-white',
+			valueClass: humidity == null ? 'text-muted' : 'text-fg',
 			statusClass:
 				humidity == null
-					? 'text-led-dim'
+					? 'text-muted'
 					: inRange(humidity, HUMIDITY_RANGE)
-						? 'text-led-green'
-						: 'text-led-amber',
+						? 'text-ok'
+						: 'text-warn',
 			big: false
 		}
 	]);
@@ -222,44 +222,42 @@
 <svelte:window bind:innerWidth bind:innerHeight />
 
 <main
-	class="relative origin-top-left overflow-hidden bg-black"
+	class="relative origin-top-left overflow-hidden bg-ink"
 	style:width="{W}px"
 	style:height="{H}px"
 	style:transform="scale({scale})"
 >
-	<!-- 上半分：拠点をまとめた 1 枚の地図と、拠点ごとの気象の帯 -->
-	<section class="absolute inset-x-0 top-0 h-[500px] bg-black">
+	<!-- 上：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
+	<section class="card absolute top-4 right-4 left-4 h-[478px]">
 		{#if config}
 			<OfficesMap offices={config.offices} {scale} weather={weather.offices} />
 		{/if}
 	</section>
 
-	<!-- 下半分：発車標風の表示板 -->
-	<section
-		class="led-grain absolute inset-x-0 bottom-0 flex h-[580px] flex-col border-t-[6px] border-[#1d1d1d] bg-ink"
-	>
-		<header class="flex items-center justify-between border-b-[3px] border-rule bg-plate px-9 py-3.5">
+	<!-- 下：ページを切り替える表示板 -->
+	<section class="card absolute right-4 bottom-4 left-4 flex h-[556px] flex-col">
+		<header class="flex items-center justify-between border-b border-rule px-8 py-3">
 			<!-- 見出しと、何を出しているかの説明 -->
-			<h1 class="m-0 flex items-baseline gap-[18px] text-[40px] font-normal tracking-[0.12em]">
-				{PAGE_TITLE[page].title}<small class="text-[24px] tracking-[0.06em] text-led-dim"
+			<h1 class="m-0 flex items-baseline gap-5 text-[38px] font-bold text-brand">
+				{PAGE_TITLE[page].title}<small class="text-[22px] font-normal text-muted"
 					>{PAGE_TITLE[page].note}</small
 				>
 			</h1>
-			<div class="flex items-baseline gap-[22px]">
+			<div class="flex items-center gap-6">
 				{#if pages.length > 1}
-					<!-- ページの一覧。いま出しているページを光らせる -->
-					<span class="flex gap-1.5 self-center" aria-hidden="true">
+					<!-- ページの一覧。いま出しているページに色を付ける -->
+					<span class="flex gap-1 rounded-full bg-head p-1" aria-hidden="true">
 						{#each pages as p (p)}
 							<span
-								class="px-2.5 py-0.5 text-[22px] tracking-[0.1em] {p === page
-									? 'bg-led-amber text-black'
-									: 'bg-off text-led-dim'}">{PAGE_TITLE[p].tab}</span
+								class="rounded-full px-4 py-1 text-[20px] font-medium {p === page
+									? 'bg-brand text-white'
+									: 'text-muted'}">{PAGE_TITLE[p].tab}</span
 							>
 						{/each}
 					</span>
 				{/if}
-				<span class="text-[32px] text-led-dim">{date}</span>
-				<time class="text-[64px] leading-none tracking-[0.04em] text-led-amber">{time}</time>
+				<span class="text-[28px] text-muted">{date}</span>
+				<time class="text-[56px] leading-none font-bold tabular-nums text-brand">{time}</time>
 			</div>
 		</header>
 
@@ -276,31 +274,31 @@
 			/>
 		{:else if page === 'env'}
 		<div class="grid min-h-0 flex-1 grid-cols-[1fr_820px]">
-			<div class="flex flex-col border-r-[3px] border-rule">
-				<div class="{GRID} bg-[#1b1b1b] py-2.5 text-[24px] tracking-[0.2em] text-[#c8c8c2]">
+			<div class="flex flex-col border-r border-rule">
+				<div class="{GRID} bg-head py-2 text-[22px] font-medium text-muted">
 					<span>項目</span><span class="text-right">現在</span><span></span><span class="pl-9"
 						>状態</span
 					>
 				</div>
 				{#each rows as row, i (row.key)}
 					<div
-						class="{GRID} {row.big ? 'h-[140px]' : 'h-20'} {i < rows.length - 1
-							? 'border-b-[3px] border-rule'
+						class="{GRID} {row.big ? 'h-[136px]' : 'h-[78px]'} {i < rows.length - 1
+							? 'border-b border-rule'
 							: ''}"
 					>
-						<span class="{row.big ? 'text-[48px]' : 'text-[36px]'} tracking-[0.16em]">{row.key}</span>
+						<span class="{row.big ? 'text-[44px]' : 'text-[34px]'} font-medium">{row.key}</span>
 						<span
-							class="text-right leading-none tabular-nums {row.big
-								? 'text-[124px]'
-								: 'text-[60px]'} {row.valueClass}">{row.value}</span
+							class="text-right leading-none font-bold tabular-nums {row.big
+								? 'text-[112px]'
+								: 'text-[56px]'} {row.valueClass}">{row.value}</span
 						>
 						<span
-							class="self-end pl-3.5 text-led-dim {row.big
+							class="self-end pl-3.5 text-muted {row.big
 								? 'pb-[22px] text-[40px]'
 								: 'pb-2.5 text-[30px]'}">{row.unit}</span
 						>
 						<span
-							class="pl-9 tracking-[0.14em] {row.big ? 'text-[56px]' : 'text-[46px]'} {row.statusClass}"
+							class="pl-9 font-bold {row.big ? 'text-[52px]' : 'text-[40px]'} {row.statusClass}"
 							>{row.status}</span
 						>
 					</div>
@@ -308,11 +306,11 @@
 			</div>
 
 			<div class="flex flex-col px-9 pt-[22px] pb-[18px]">
-				<div class="mb-3 flex justify-between text-[26px] tracking-[0.14em] text-[#c8c8c2]">
+				<div class="mb-3 flex justify-between text-[24px] font-medium text-muted">
 					<span>CO₂　過去24時間</span>
 					<span
-						><span class="text-led-green">■</span>〜1000 <span class="text-led-amber">■</span
-						>1000〜 <span class="text-led-red">■</span>1500〜</span
+						><span class="text-ok">■</span>〜1000 <span class="text-warn">■</span
+						>1000〜 <span class="text-bad">■</span>1500〜</span
 					>
 				</div>
 				<div class="min-h-0 flex-1">
@@ -323,7 +321,7 @@
 		{/if}
 		{#if airports.length}
 			<!-- 地図を作り直さないよう、隠れているあいだも置いたままにする -->
-			<div class="absolute inset-0 flex flex-col bg-ink" class:invisible={page !== 'airport'}>
+			<div class="absolute inset-0 flex flex-col bg-plate" class:invisible={page !== 'airport'}>
 				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} />
 			</div>
 		{/if}

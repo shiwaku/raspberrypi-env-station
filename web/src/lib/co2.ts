@@ -25,14 +25,14 @@ export const inRange = (v: number, [lo, hi]: [number, number]) => v >= lo && v <
 
 /** LED の色（Tailwind のクラス） */
 export const LEVEL_TEXT: Record<Level, string> = {
-	good: 'text-led-green',
-	warn: 'text-led-amber',
-	bad: 'text-led-red'
+	good: 'text-ok',
+	warn: 'text-warn',
+	bad: 'text-bad'
 };
 
 /** LED の点の色（SVG の fill） */
 export const LEVEL_FILL: Record<Level, string> = {
-	good: 'var(--color-led-green)',
-	warn: 'var(--color-led-amber)',
-	bad: 'var(--color-led-red)'
+	good: 'var(--color-ok)',
+	warn: 'var(--color-warn)',
+	bad: 'var(--color-bad)'
 };
