@@ -305,8 +305,8 @@
 				<!-- みちびき災危通報を受けているか（最後に受けた時刻と、24 時間の件数） -->
 				<span class="mt-1 text-[17px] text-muted"
 					>みちびき災危通報　{qzss.last_received
-						? `最後の受信 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
-						: '24時間 受信なし'}</span
+						? `最後の通報 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
+						: '24時間 通報なし'}</span
 				>
 			{/if}
 		</div>
