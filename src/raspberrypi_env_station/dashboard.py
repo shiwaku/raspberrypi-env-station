@@ -22,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from raspberrypi_env_station.aircraft import AircraftCache
 from raspberrypi_env_station.config import Config, load_config
+from raspberrypi_env_station.gnss_status import gnss_body
 from raspberrypi_env_station.qzss import qzss_body
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
 from raspberrypi_env_station.weather import WeatherCache
@@ -152,10 +153,14 @@ def weather_body(config: Config, cache: WeatherCache | None) -> dict[str, Any]:
 
 
 def aircraft_index(cache: AircraftCache | None) -> dict[str, Any]:
-    """機体を取っている空港の一覧。設定が無ければ enabled: false。"""
+    """機体を取っている空港の一覧と取り直す間隔（秒）。設定が無ければ enabled: false。"""
     if cache is None or not cache.config.enabled:
         return {"enabled": False}
-    return {"enabled": True, "airports": list(cache.config.airports)}
+    return {
+        "enabled": True,
+        "airports": list(cache.config.airports),
+        "interval_s": cache.config.interval_s,
+    }
 
 
 class PageVersion:
@@ -226,6 +231,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = aircraft_index(self.aircraft)
                 case "/api/qzss":
                     body = qzss_body(self.config.qzss)
+                case "/api/gnss":
+                    body = gnss_body()
                 case _ if path.startswith("/api/aircraft/"):
                     code = path.removeprefix("/api/aircraft/").upper()
                     found = self.aircraft.body(code) if self.aircraft is not None else None

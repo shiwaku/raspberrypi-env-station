@@ -170,6 +170,49 @@ def aircraft(api: Dashboard, args: dict[str, Any]) -> Any:
     }
 
 
+def qzss(api: Dashboard, args: dict[str, Any]) -> Any:
+    body = api.get("/api/qzss")
+    if not body.get("enabled"):
+        return {"enabled": False, "note": "config.toml に [qzss] の設定がない"}
+    return {
+        **body,
+        "note": "notices は表示板に出している通報（訓練を除く、新しい順）。"
+        "count_24h は直近 24 時間に受けた通報の数",
+    }
+
+
+def gnss(api: Dashboard, args: dict[str, Any]) -> Any:
+    body = api.get("/api/gnss")
+    if not body.get("enabled"):
+        return {"enabled": False, "note": "gnss-relay が受信のようすを書いていない"}
+    sats = body.get("satellites") or []
+    systems: dict[str, dict[str, Any]] = {}
+    for s in sats:
+        row = systems.setdefault(s["system"], {"tracked": 0, "used": 0, "ids": []})
+        if s.get("snr") is not None:
+            row["tracked"] += 1
+        if s.get("used"):
+            row["used"] += 1
+        row["ids"].append(s["id"])
+    out: dict[str, Any] = {
+        "updated": body.get("updated"),
+        "stale": body.get("stale"),
+        "fix": body.get("fix"),
+        "counts": {
+            "visible": len(sats),
+            "tracked": sum(r["tracked"] for r in systems.values()),
+            "used": sum(r["used"] for r in systems.values()),
+        },
+        "systems": systems,
+        "note": "visible は空にあるはずの衛星、tracked は信号を受けている衛星、"
+        "used は位置を求めるのに使っている衛星。ids の J はみちびき（QZSS）、"
+        "G は GPS、E は Galileo、C は BeiDou、R は GLONASS、S は SBAS",
+    }
+    if args.get("include_satellites") is True:
+        out["satellites"] = sats
+    return out
+
+
 def _schema(properties: dict[str, Any] | None = None, required: list[str] | None = None) -> Any:
     s: dict[str, Any] = {"type": "object", "properties": properties or {}}
     if required:
@@ -226,6 +269,25 @@ TOOLS: dict[str, tuple[Tool, str, dict[str, Any]]] = {
                 "include_ground": {
                     "type": "boolean",
                     "description": "地上の機体も並べるか（既定 false。数は counts.onGround）",
+                },
+            }
+        ),
+    ),
+    "qzss": (
+        qzss,
+        "みちびき（QZSS）の災危通報（災害・危機管理通報）。最後に受けた時刻、"
+        "24 時間の件数、表示板に出している通報（地震・津波・気象など）",
+        _schema(),
+    ),
+    "gnss": (
+        gnss,
+        "GNSS 受信機の受信のようす。衛星の種類（GPS・みちびき・Galileo・BeiDou など）"
+        "ごとの数と番号、測位の状態、位置（緯度・経度・高さ）",
+        _schema(
+            {
+                "include_satellites": {
+                    "type": "boolean",
+                    "description": "衛星ごとの仰角・方位角・信号の強さも並べるか（既定 false）",
                 },
             }
         ),
