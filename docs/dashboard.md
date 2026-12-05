@@ -9,7 +9,7 @@
 画像は 2026-12-05 の表示。どれも実際のデータ。
 
 画面は SvelteKit と MapLibre GL JS（TypeScript）で作り、`web/` で静的ファイルにビルドする。
-Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/latest`・`/api/series`・`/api/weather`・`/api/transit`・`/api/aircraft`・`/api/qzss`）を `127.0.0.1:8080` で配信する。
+Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/latest`・`/api/series`・`/api/weather`・`/api/transit`・`/api/aircraft`・`/api/qzss`・`/api/version`）を `127.0.0.1:8080` で配信する。
 見た目は MIERUNE のサイトに合わせ、明るい地に白いカードを並べ、見出しと時刻を MIERUNE の青緑（#005773）にしている。文字は [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（OFL、`@fontsource/noto-sans-jp`）で、Pi には入っていないのでビルドに同梱する（ネットがなくても出る）。
 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する（縦横の比が違うウィンドウでは、そのぶん画面を広げて埋める）。3〜5m 離れても読める大きさにしている。
 
@@ -45,7 +45,7 @@ Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/
 - 同じ `name`（「東京」「札幌」など）のカメラは 1 つの枠にまとまり、枠の中の地名のボタンで切り替える。枠は 2 つ、1 つの枠に 6 つまで。選んだカメラはブラウザを開き直しても残る
 - 動画は Pi に重いので、カメラのページを出しているあいだ、枠ごとに選んだ 1 本だけ読みこむ。音は出さない
 - `youtube_video`（配信の動画 ID）か `youtube_channel`（そのチャンネルのいまの配信）のどちらかを書く。`youtube_channel` は YouTube 側で再生できないことがあるので、ふつうは `youtube_video` を使う
-- 動画 ID は配信をやり直すと変わる。映らなくなったら YouTube で今の ID を調べて書き直し、`systemctl --user restart env-dashboard` してから画面で F5 を押す
+- 動画 ID は配信をやり直すと変わる。映らなくなったら YouTube で今の ID を調べて書き直し、`systemctl --user restart env-dashboard` する。画面は 2 分ほどで自分で読み直す
 - 枠の下に配信元（`credit`）を出す
 
 ## 気象（拠点ごとの天気予報と警報・注意報）

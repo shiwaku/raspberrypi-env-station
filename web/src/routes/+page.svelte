@@ -11,6 +11,7 @@
 		fetchQzss,
 		fetchSeries,
 		fetchTransit,
+		fetchVersion,
 		fetchWeather,
 		type DashboardConfig,
 		type Latest,
@@ -44,6 +45,7 @@
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
+	const VERSION_INTERVAL_MS = 2 * 60_000; // 画面の作り直しや設定の変更に気づくまでの間隔
 	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
 	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
 	const BASE_W = 1920;
@@ -193,6 +195,21 @@
 		}
 	}
 
+	// 開いたときの版。web/build を作り直したり、設定を変えてサーバーを起動し直したりすると変わるので、
+	// そのときはページを読み直す（表示板では誰も F5 を押さないため）。
+	// サーバーに届かないときは何もせず次を待つ。固定したページとカメラの選択は localStorage に残る
+	let version: string | null = null;
+	async function checkVersion() {
+		let v: string;
+		try {
+			v = await fetchVersion();
+		} catch {
+			return;
+		}
+		if (version === null) version = v;
+		else if (v !== version) location.reload();
+	}
+
 	function refreshAircraft() {
 		for (const a of airports) a.poll();
 	}
@@ -213,7 +230,9 @@
 		refreshTransit();
 		refreshQzss();
 		refreshWeather();
+		checkVersion();
 		const timers = [
+			setInterval(checkVersion, VERSION_INTERVAL_MS),
 			setInterval(refreshWeather, WEATHER_INTERVAL_MS),
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
