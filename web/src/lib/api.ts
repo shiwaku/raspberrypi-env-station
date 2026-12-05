@@ -129,6 +129,30 @@ export type Qzss =
 			notices: { received: string; type: string; title: string; summary: string }[];
 	  };
 
+/** GNSS の受信のようす（gnss-relay が受信機の NMEA から作る要約）。stale は受信機から届いていない */
+export interface GnssSatellite {
+	system: 'GPS' | 'SBAS' | 'GLONASS' | 'Galileo' | 'BeiDou' | 'QZSS' | 'NavIC';
+	id: string; // G05・J02 など
+	prn: number;
+	elevation: number | null; // 仰角（度）
+	azimuth: number | null; // 方位角（度、北から時計回り）
+	snr: number | null; // 信号の強さ（dB-Hz）。追尾していなければ null
+	used: boolean; // 測位に使っている
+}
+export interface GnssFix {
+	time_utc: string | null;
+	quality: number;
+	label: string;
+	latitude: number | null;
+	longitude: number | null;
+	altitude_m: number | null;
+	satellites_used: number | null;
+	hdop: number | null;
+}
+export type Gnss =
+	| { enabled: false }
+	| { enabled: true; stale: boolean; updated?: string; fix: GnssFix | null; satellites: GnssSatellite[] };
+
 export type AircraftIndex = { enabled: false } | { enabled: true; airports: string[] };
 
 export type Metric = 'co2_ppm' | 'temperature_c' | 'humidity_pct';
@@ -145,6 +169,7 @@ export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');
 export const fetchQzss = () => getJson<Qzss>('/api/qzss');
+export const fetchGnss = () => getJson<Gnss>('/api/gnss');
 export const fetchAircraftIndex = () => getJson<AircraftIndex>('/api/aircraft');
 export const fetchAircraft = (code: string) =>
 	getJson<AircraftResponse>(`/api/aircraft/${encodeURIComponent(code)}`);
