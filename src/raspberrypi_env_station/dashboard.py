@@ -21,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from raspberrypi_env_station.aircraft import AircraftCache
 from raspberrypi_env_station.config import Config, load_config
+from raspberrypi_env_station.gnss_status import gnss_body
 from raspberrypi_env_station.qzss import qzss_body
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
 from raspberrypi_env_station.weather import WeatherCache
@@ -201,6 +202,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = aircraft_index(self.aircraft)
                 case "/api/qzss":
                     body = qzss_body(self.config.qzss)
+                case "/api/gnss":
+                    body = gnss_body()
                 case _ if path.startswith("/api/aircraft/"):
                     code = path.removeprefix("/api/aircraft/").upper()
                     found = self.aircraft.body(code) if self.aircraft is not None else None

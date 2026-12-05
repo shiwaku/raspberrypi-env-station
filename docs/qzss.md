@@ -30,6 +30,18 @@ python3 -m venv .venv && .venv/bin/pip install 'azarashi>=0.17.1,<0.18' pyserial
 
 アンテナは南向きの窓際に置く。静止軌道の QZS-3 が南の空にいるため。みちびきが見えていれば、災危通報の枠（MT43 と MT44）はそれぞれ 4 秒ごとに届く。平常時は中身のない通報なので、画面には何も出ない。配信される情報と頻度、ネット配信との違い、法的な位置づけ、L1S 信号の仕様、訓練配信の日程は [みちびき災危通報の整理](https://shiwaku.github.io/raspberrypi-env-station/qzss-dcr.html)（元ファイルは [docs/qzss-dcr.html](qzss-dcr.html)）にまとめた。
 
+## 衛星と位置の表示
+
+`gnss-relay` は中継しながら、受信機の NMEA（GSV・GSA・GGA）から衛星と位置の要約を作り、5 秒ごとに `data/gnss/status.json` に書く（`--status-file` で場所を変えられる。空にすると書かない）。中継するバイト列は変えないので、qzss_dcr の受信は邪魔しない。
+
+- `env-dashboard` が `/api/gnss` で返し、表示板の「衛星」のページに出す（ファイルがあるときだけページが出る）
+- 空の図：受信機に見えている衛星の方角と高さ。色は種類（GPS・みちびき・Galileo・BeiDou・GLONASS・SBAS）
+- 種類ごとの数と番号（G05・J02 など）。塗りつぶしは測位に使っている衛星、枠だけは追尾している衛星、薄いのは見えているが追尾していない衛星
+- 受信機で求めた位置（緯度・経度・高さ）と測位の状態
+- MAX-M10S は同時に 4 種類までしか使えない。既定は GPS・Galileo・BeiDou・みちびきで、GLONASS は使っていない
+- 要約が 30 秒より古いと「受信機からデータが届いていません」と出す
+- 位置は Pi を置いている場所なので、画面を写真に撮って配るときは気をつける
+
 ---
 
 [README に戻る](../README.md)
