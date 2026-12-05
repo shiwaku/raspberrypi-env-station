@@ -27,6 +27,9 @@ export interface Camera {
 	youtube_video: string;
 	youtube_channel: string;
 	credit: string;
+	/** カメラのおおよその位置。書いていなければ null（地図に印を出さない） */
+	latitude: number | null;
+	longitude: number | null;
 }
 
 export interface DashboardConfig {

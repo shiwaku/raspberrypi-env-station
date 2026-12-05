@@ -374,7 +374,14 @@
 		class="card absolute top-4 left-4 {side ? 'bottom-4 w-[calc(50%-24px)]' : 'right-4 bottom-[500px]'}"
 	>
 		{#if config}
-			<OfficesMap offices={config.offices} {scale} weather={weather.offices} stack={side} />
+			<OfficesMap
+				offices={config.offices}
+				cameras={config.cameras ?? []}
+				onCamera={() => pinPage('camera')}
+				{scale}
+				weather={weather.offices}
+				stack={side}
+			/>
 		{/if}
 		{#if !side}
 			<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->

@@ -7,7 +7,8 @@
 		NavigationControl
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
-	import type { Office, OfficeWeather } from './api.ts';
+	import type { Camera, Office, OfficeWeather } from './api.ts';
+	import { chooseCamera, currentCamera } from './cameraChoice.svelte.ts';
 	import { BASEMAPS, basemapStyle, type BasemapId } from './basemap.ts';
 	import { applyOverlay, OVERLAYS, type OverlayId, type OverlayInfo } from './jmaOverlay.ts';
 	import WeatherStrip from './WeatherStrip.svelte';
@@ -16,14 +17,21 @@
 	 * 拠点（札幌・東京など）をまとめて 1 枚の地図に出す。
 	 * ドラッグ・ホイールで動かせ、拠点の印を押すとその拠点に寄る。
 	 * しばらく触らないと、全部の拠点が見える位置に戻る（表示板として映しっぱなしにするため）。
+	 * 位置を書いたライブカメラは小さな丸い印で出し、押すと表示板をそのカメラに切り替える。
 	 */
 	let {
 		offices,
+		cameras = [],
+		onCamera,
 		scale = 1,
 		weather = {},
 		stack = false
 	}: {
 		offices: Office[];
+		/** ライブカメラ。latitude・longitude のあるものだけ印を出す */
+		cameras?: Camera[];
+		/** カメラの印を押したとき（カメラを選んだあと）に呼ぶ。表示板をカメラのページにする */
+		onCamera?: (c: Camera) => void;
 		scale?: number;
 		/** 気象の帯を左右に並べず、上下に重ねる（地図を左半分に出すとき） */
 		stack?: boolean;
@@ -35,6 +43,13 @@
 	const MARGIN = 60; // 全体を見せるときの、拠点の印と地図の端とのすきま
 	const PIN_H = 70; // ピンの高さ。上の端ではピンと名前の札が切れないよう、その分あける
 	const IDLE_MS = 60_000; // これだけ触らなければ全体の位置に戻る
+	// カメラの印はこのズームから出す。全体の位置（札幌と東京が両方見える）では、
+	// カメラが拠点のピンに重なってしまうので出さない
+	const CAMERA_MIN_ZOOM = 9;
+	// カメラの印の中の絵（ビデオカメラ）
+	const CAMERA_ICON =
+		'<svg viewBox="0 0 24 24" width="22" height="22" fill="currentColor" aria-hidden="true">' +
+		'<path d="M3 7.5A2.5 2.5 0 0 1 5.5 5h8A2.5 2.5 0 0 1 16 7.5v9a2.5 2.5 0 0 1-2.5 2.5h-8A2.5 2.5 0 0 1 3 16.5zM17 10l4-2.5v9L17 14z"/></svg>';
 
 	let strips = $derived(
 		offices.flatMap((o) => (weather[o.name] ? [{ name: o.name, weather: weather[o.name]! }] : []))
@@ -80,6 +95,13 @@
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	// 拠点の名前の札。印を押すと、その拠点の札だけ住所まで広げる
 	const labels: HTMLElement[] = [];
+	// カメラの印。いま表示板で選んでいるカメラに色を付ける
+	let cameraPins = $state.raw<{ camera: Camera; el: HTMLElement }[]>([]);
+	$effect(() => {
+		for (const { camera, el } of cameraPins) {
+			el.classList.toggle('selected', currentCamera(cameras, camera.name) === camera);
+		}
+	});
 	function openLabel(target: HTMLElement | null) {
 		for (const l of labels) l.classList.toggle('open', l === target);
 	}
@@ -203,7 +225,36 @@
 				.addTo(map);
 		}
 
+		// カメラの印。拠点のピンより上に出す（押せるように）
+		const pins: typeof cameraPins = [];
+		for (const c of cameras) {
+			if (c.latitude == null || c.longitude == null) continue;
+			const el = document.createElement('button');
+			el.type = 'button';
+			el.className = 'camera-pin';
+			el.title = `${c.name}・${c.title}のライブカメラ`;
+			el.setAttribute('aria-label', el.title);
+			el.innerHTML = CAMERA_ICON;
+			const label = document.createElement('span');
+			label.className = 'camera-pin-label';
+			label.textContent = c.title || c.name;
+			el.append(label);
+			el.addEventListener('click', (e) => {
+				e.stopPropagation();
+				chooseCamera(c);
+				onCamera?.(c);
+				scheduleReturn();
+			});
+			pins.push({ camera: c, el });
+			new Marker({ element: el }).setLngLat([c.longitude, c.latitude]).addTo(map);
+		}
+		const showCameras = () =>
+			container.classList.toggle('cameras-hidden', map.getZoom() < CAMERA_MIN_ZOOM);
+		cameraPins = pins;
+		map.on('zoom', showCameras);
+
 		overview(false);
+		showCameras();
 		const overlayTimer = setInterval(refreshOverlay, OVERLAY_REFRESH_MS);
 		// 人が動かしたときだけ戻るまでの時間を数え直す（自動で戻る動きでは数えない）
 		map.on('movestart', (e) => {
