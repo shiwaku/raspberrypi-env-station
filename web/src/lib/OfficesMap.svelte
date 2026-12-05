@@ -10,6 +10,7 @@
 	import { onMount } from 'svelte';
 	import type { Office, OfficeWeather } from './api.ts';
 	import { BASEMAPS, basemapStyle, type BasemapId } from './basemap.ts';
+	import { applyOverlay, OVERLAYS, type OverlayId, type OverlayInfo } from './jmaOverlay.ts';
 	import WeatherStrip from './WeatherStrip.svelte';
 
 	/**
@@ -42,8 +43,38 @@
 	let basemap = $state<BasemapId>(
 		BASEMAPS.find((b) => b.id === startBasemap)?.id ?? 'pale'
 	);
+	// 重ねる気象庁のデータ。?overlay=nowcast などでそのデータから始める（表示の確認用）
+	const startOverlay = new URLSearchParams(location.search).get('overlay');
+	let overlay = $state<OverlayId>(OVERLAYS.find((o) => o.id === startOverlay)?.id ?? 'none');
+	let overlayInfo = $state<OverlayInfo | null>(null);
+	let overlayError = $state<string | null>(null);
+	const OVERLAY_REFRESH_MS = 5 * 60_000; // 雨雲は 5 分ごとに新しくなる
 	let container: HTMLDivElement;
 	let mapRef: MapLibreMap | undefined;
+	// 背景地図の読みこみが済んだか（済むまでレイヤーを足せない）。
+	// isStyleLoaded() はタイルを読みおわるまで false なので使わない
+	let styleReady = false;
+
+	async function refreshOverlay() {
+		const map = mapRef;
+		if (!map || !styleReady) return; // 背景地図を読みこみ中なら style.load のあとに呼ばれる
+		const id = overlay;
+		try {
+			const info = await applyOverlay(map, id);
+			if (id !== overlay) return; // 待つあいだに切り替わった
+			overlayInfo = info;
+			overlayError = null;
+		} catch (e) {
+			overlayInfo = null;
+			overlayError = e instanceof Error ? e.message : String(e);
+		}
+	}
+
+	// 重ねるデータを切り替えたら、すぐに入れ替える
+	$effect(() => {
+		void overlay;
+		refreshOverlay();
+	});
 	let idleTimer: ReturnType<typeof setTimeout> | undefined;
 	// 印を押したときに出す、拠点の名前と住所の吹き出し（1 つだけ）
 	const popup = new Popup({
@@ -109,7 +140,9 @@
 	// 背景地図を切り替える（拠点の印は DOM なので消えない）
 	$effect(() => {
 		const { style, transformStyle } = basemapStyle(basemap);
-		mapRef?.setStyle(style, { transformStyle, diff: false });
+		if (!mapRef) return;
+		styleReady = false;
+		mapRef.setStyle(style, { transformStyle, diff: false });
 	});
 
 	// 拠点や帯が変わったら全体の位置を取り直す
@@ -132,11 +165,17 @@
 			pixelRatio: window.devicePixelRatio * scale,
 			style: { version: 8, sources: {}, layers: [] } // 背景地図は下の setStyle で入れる
 		}));
+		// 背景地図を切り替えると重ねたレイヤーが消えるので、読みこみ直したら重ね直す。
+		// 最初の背景地図の読みこみにも間に合うよう、setStyle より先に登録する
+		map.on('style.load', () => {
+			styleReady = true;
+			refreshOverlay();
+		});
 		const { style, transformStyle } = basemapStyle(basemap);
 		map.setStyle(style, { transformStyle, diff: false });
 		map.touchZoomRotate.disableRotation();
 		map.keyboard.disableRotation();
-		map.addControl(new AttributionControl({ compact: false }), 'top-right');
+		map.addControl(new AttributionControl({ compact: false }), 'bottom-right'); // 右上は日付と時刻
 		map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
 		for (const o of offices) {
@@ -169,6 +208,7 @@
 		}
 
 		overview(false);
+		const overlayTimer = setInterval(refreshOverlay, OVERLAY_REFRESH_MS);
 		// 人が動かしたときだけ戻るまでの時間を数え直す（自動で戻る動きでは数えない）
 		map.on('movestart', (e) => {
 			if (e.originalEvent) scheduleReturn();
@@ -179,6 +219,7 @@
 
 		return () => {
 			clearTimeout(idleTimer);
+			clearInterval(overlayTimer);
 			map.remove();
 		};
 	});
@@ -202,6 +243,47 @@
 				}}>{b.name}</button
 			>
 		{/each}
+	</div>
+
+	<!-- 重ねる気象庁のデータの切り替え（背景地図の右） -->
+	<div class="absolute top-4 left-[456px] flex flex-col items-start gap-2">
+		<div
+			class="flex items-center overflow-hidden rounded-[10px] bg-plate shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
+			role="group"
+			aria-label="重ねるデータ"
+		>
+			<span class="px-3 text-[18px] font-medium text-muted">重ねる</span>
+			{#each OVERLAYS as o (o.id)}
+				<button
+					type="button"
+					class="cursor-pointer px-4 py-2 text-[20px] font-medium {overlay === o.id
+						? 'bg-brand text-white'
+						: 'text-fg hover:bg-head'}"
+					aria-pressed={overlay === o.id}
+					onclick={() => {
+						overlay = o.id;
+						scheduleReturn();
+					}}>{o.name}</button
+				>
+			{/each}
+		</div>
+		{#if overlay !== 'none' && (overlayInfo || overlayError)}
+			<span class="rounded-[8px] bg-plate/90 px-3 py-1.5 text-[18px] shadow-[0_2px_8px_rgb(0_40_60/0.2)]">
+				{#if overlayInfo}
+					{overlayInfo.label}
+					<b class="ml-1 text-brand"
+						>{overlayInfo.time.toLocaleString('ja-JP', {
+							month: 'numeric',
+							day: 'numeric',
+							hour: '2-digit',
+							minute: '2-digit'
+						})}</b
+					>
+				{:else}
+					<span class="text-warn">{overlayError}</span>
+				{/if}
+			</span>
+		{/if}
 	</div>
 
 	{#if strips.length}

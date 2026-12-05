@@ -18,7 +18,7 @@
 	--color-muted: #66767e; /* 薄い文字 */
 	--color-warn: #d47500; /* 注意（要換気・遅延・注意報） */
 	--color-ok: #16884a; /* 良好・平常 */
-	--color-bad: #d0342c; /* 危険（至急換気・欠航・警報） */
+	--color-bad: #d0342c; /* 危険（要換気・欠航・警報） */
 	--color-arrive: #0a78bd; /* 着陸に向かう機体 */
 }
 
@@ -135,8 +135,9 @@ body {
 	font-size: 15px;
 	color: #44535b;
 }
-.maplibregl-ctrl-top-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
-	margin: 12px 12px 0 0 !important;
+/* 地図の右下（天気の帯の上）に出す */
+.maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
+	margin: 0 12px 112px 0 !important;
 	border-radius: 6px;
 }
 .maplibregl-ctrl-attrib a {

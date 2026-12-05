@@ -7,7 +7,9 @@
 
 	let COLS = $derived(hours * 2);
 	const ROWS = 14;
-	const MAX = 2000; // 縦軸の上限（ppm）。超えた値は上端で止める
+	// 縦軸は 400ppm（外の空気）から 1,500ppm まで。超えた値は上端で止める
+	const MIN = 400;
+	const MAX = 1500;
 	const LABEL_H = 34;
 	const HOUR = 3600_000;
 
@@ -31,7 +33,7 @@
 	let cw = $derived(width / COLS);
 	let ch = $derived((height - LABEL_H) / ROWS);
 	let r = $derived(Math.min(cw, ch) * 0.36);
-	let yLimit = $derived((ROWS - (CO2_LIMIT / MAX) * ROWS) * ch);
+	let yLimit = $derived((ROWS - ((CO2_LIMIT - MIN) / (MAX - MIN)) * ROWS) * ch);
 
 	// 横軸は 6 時間ごとの時刻（現地時刻）。右端は「今」
 	let ticks = $derived(
@@ -45,7 +47,7 @@
 <div class="h-full w-full" bind:clientWidth={width} bind:clientHeight={height}>
 	<svg {width} {height} class="block">
 		{#each columns as v, i (i)}
-			{@const lit = v == null ? 0 : Math.round((Math.min(v, MAX) / MAX) * ROWS)}
+			{@const lit = v == null ? 0 : Math.max(1, Math.round(((Math.min(v, MAX) - MIN) / (MAX - MIN)) * ROWS))}
 			{#each { length: ROWS }, j (j)}
 				<circle
 					cx={i * cw + cw / 2}

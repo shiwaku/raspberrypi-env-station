@@ -177,7 +177,7 @@
 	let date = $derived.by(() => {
 		const d = new Date(now);
 		const wd = d.toLocaleDateString('ja-JP', { weekday: 'short' });
-		return `${d.getMonth() + 1}月${d.getDate()}日(${wd})`;
+		return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${wd})`;
 	});
 
 	// 行ごとの表示（値・単位・状態・色）
@@ -220,7 +220,7 @@
 		}
 	]);
 
-	const GRID = 'grid grid-cols-[150px_1fr_100px_230px_250px] items-center px-9';
+	const GRID = 'grid grid-cols-[150px_1fr_100px_270px_220px] items-center px-9';
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
@@ -232,15 +232,22 @@
 	style:transform="scale({scale})"
 >
 	<!-- 上：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
-	<section class="card absolute top-4 right-4 left-4 h-[478px]">
+	<section class="card absolute top-4 right-4 left-4 h-[566px]">
 		{#if config}
 			<OfficesMap offices={config.offices} {scale} weather={weather.offices} />
 		{/if}
+		<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->
+		<div
+			class="pointer-events-none absolute top-4 right-4 flex items-baseline gap-4 rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
+		>
+			<span class="text-[30px] font-medium text-fg">{date}</span>
+			<time class="text-[64px] leading-none font-bold tabular-nums text-brand">{time}</time>
+		</div>
 	</section>
 
 	<!-- 下：ページを切り替える表示板 -->
-	<section class="card absolute right-4 bottom-4 left-4 flex h-[556px] flex-col">
-		<header class="flex items-center justify-between border-b border-rule px-8 py-3">
+	<section class="card absolute right-4 bottom-4 left-4 flex h-[468px] flex-col">
+		<header class="flex items-center justify-between border-b border-rule px-8 py-2">
 			<!-- 見出しと、何を出しているかの説明 -->
 			<h1 class="m-0 flex items-baseline gap-5 text-[38px] font-bold text-brand">
 				{PAGE_TITLE[page].title}<small class="text-[22px] font-normal text-muted"
@@ -260,8 +267,6 @@
 						{/each}
 					</span>
 				{/if}
-				<span class="text-[28px] text-muted">{date}</span>
-				<time class="text-[56px] leading-none font-bold tabular-nums text-brand">{time}</time>
 			</div>
 		</header>
 
@@ -279,21 +284,21 @@
 		{:else if page === 'env'}
 		<div class="grid min-h-0 flex-1 grid-cols-[1fr_820px]">
 			<div class="flex flex-col border-r border-rule">
-				<div class="{GRID} bg-head py-2 text-[22px] font-medium text-muted">
+				<div class="{GRID} bg-head py-1.5 text-[22px] font-medium text-muted">
 					<span>項目</span><span class="text-right">現在</span><span></span><span class="pl-9"
 						>状態</span
 					><span>基準<small class="ml-1 text-[16px]">（建築物衛生法）</small></span>
 				</div>
 				{#each rows as row, i (row.key)}
 					<div
-						class="{GRID} {row.big ? 'h-[136px]' : 'h-[78px]'} {i < rows.length - 1
+						class="{GRID} {row.big ? 'h-[118px]' : 'h-[68px]'} {i < rows.length - 1
 							? 'border-b border-rule'
 							: ''}"
 					>
 						<span class="{row.big ? 'text-[44px]' : 'text-[34px]'} font-medium">{row.key}</span>
 						<span
 							class="text-right leading-none font-bold tabular-nums {row.big
-								? 'text-[112px]'
+								? 'text-[100px]'
 								: 'text-[56px]'} {row.valueClass}">{row.value}</span
 						>
 						<span
@@ -314,8 +319,8 @@
 				<div class="mb-3 flex justify-between text-[24px] font-medium text-muted">
 					<span>CO₂　過去24時間</span>
 					<span
-						><span class="text-ok">■</span>〜1000 <span class="text-warn">■</span
-						>1000〜 <span class="text-bad">■</span>1500〜</span
+						><span class="text-ok">■</span>〜800 <span class="text-warn">■</span
+						>800〜1000 <span class="text-bad">■</span>1000〜</span
 					>
 				</div>
 				<div class="min-h-0 flex-1">

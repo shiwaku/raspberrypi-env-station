@@ -21,12 +21,12 @@ export function buildNotices(latest: Latest | null, stale: boolean, error: strin
 		const level = co2Level(latest.co2_ppm);
 		if (level === 'bad')
 			out.push({
-				text: `CO₂ が ${n(latest.co2_ppm)}ppm です。すぐに窓を開けて換気してください`,
+				text: `CO₂ が基準の ${n(CO2_LIMIT)}ppm を超えています（${n(Math.round(latest.co2_ppm))}ppm）。窓を開けて換気してください`,
 				tone: 'red'
 			});
 		else if (level === 'warn')
 			out.push({
-				text: `CO₂ が基準の ${n(CO2_LIMIT)}ppm を超えています。窓を開けて換気してください`,
+				text: `CO₂ が ${n(Math.round(latest.co2_ppm))}ppm とやや高めです。早めに換気してください`,
 				tone: 'amber'
 			});
 	}

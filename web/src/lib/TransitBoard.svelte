@@ -21,7 +21,7 @@
 		error: string | null;
 	} = $props();
 
-	const ROWS = 5;
+	const ROWS = 4;
 	const TONE: Record<Tone, string> = {
 		green: 'text-ok',
 		amber: 'text-warn',
@@ -59,7 +59,7 @@
 					<span>路線</span><span>運行</span>
 				</div>
 				{#each trainRows as row (row.name)}
-					<div class="flex h-12 shrink-0 items-center justify-between border-b border-rule px-2 text-[32px]">
+					<div class="flex h-11 shrink-0 items-center justify-between border-b border-rule px-2 text-[32px]">
 						<span class="truncate">{row.name}</span>
 						<span class="shrink-0 pl-4 {TONE[row.tone]}">{row.status}</span>
 					</div>
@@ -73,7 +73,7 @@
 					<span>便名</span><span>定刻</span><span>変更</span><span>ゲート</span><span>状況</span>
 				</div>
 				{#each table.rows as row (row.number + row.scheduled)}
-					<div class="{FGRID} h-12 shrink-0 border-b border-rule px-2 text-[30px] font-medium tabular-nums">
+					<div class="{FGRID} h-11 shrink-0 border-b border-rule px-2 text-[30px] font-medium tabular-nums">
 						<span>{row.number}</span>
 						<span>{row.scheduled}</span>
 						<span class="text-warn">{row.changed ?? ''}</span>
