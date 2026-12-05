@@ -184,6 +184,23 @@ journalctl --user -u env-station -f                 # ログ
 systemctl --user restart env-station env-dashboard  # config.toml を変えたあと
 ```
 
+## 電源の切り方・入れ方
+
+Raspberry Pi 4 には電源ボタンがない。いきなり電源ケーブルを抜くと、microSD の中身（計測の記録など）が壊れることがあるので、先に Pi を止めてから抜く。
+
+1. Pi に入って（Tera Term でも PowerShell の `ssh` でもよい）、止める
+
+   ```sh
+   sudo shutdown -h now
+   ```
+
+2. Pi の緑のランプが点滅しなくなるまで待つ（10〜20 秒ほど）。赤のランプはついたままでよい
+3. 電源ケーブルを抜く
+
+入れるときは電源ケーブルを差すだけ。計測・表示板・衛星の中継・災危通報の受信は自動で動き出す。SSH で入るのは 1〜2 分待ってからにする。
+
+再起動するときは `sudo reboot`。配線を抜き差しするときは、必ず電源を切ってから行う。
+
 ## 注意
 
 - SCD40 の CO2 保証範囲は 400〜2000 ppm。電源投入直後の数分は値が安定しない。
