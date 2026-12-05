@@ -50,70 +50,93 @@ city = "1310100"    # 警報・注意報の市町村（千代田区）
 # youtube_video（配信の動画 ID）か youtube_channel（そのチャンネルのいまの配信）のどちらかを書く
 # youtube_channel は YouTube 側で再生できないことがあるので、ふつうは youtube_video を使う
 # 動画 ID は配信をやり直すと変わるので、映らなくなったら YouTube で今の ID を調べて書き直す
+# latitude・longitude（カメラのおおよその位置）を書くと、拠点の地図にカメラの印を出す。押すとそのカメラに切り替わる
 [[dashboard.cameras]]
 name = "東京"
 title = "御茶ノ水"
 youtube_video = "kIvBtNJdh3c"
+latitude = 35.6995   # 御茶ノ水駅
+longitude = 139.7653
 credit = "東京御茶ノ水ライブ"
 
 [[dashboard.cameras]]
 name = "東京"
 title = "秋葉原"
 youtube_video = "4cA_-WAm-SE"
+latitude = 35.6983   # 秋葉原駅
+longitude = 139.7731
 credit = "Cerevo live camera"
 
 [[dashboard.cameras]]
 name = "東京"
 title = "東京駅"
 youtube_video = "ZN4gh5IOowM"
+latitude = 35.6814   # 東京駅 丸の内口
+longitude = 139.7650
 credit = "大丸有協議会"
 
 [[dashboard.cameras]]
 name = "東京"
 title = "渋谷"
 youtube_video = "dfVK7ld38Ys"
+latitude = 35.6595   # 渋谷スクランブル交差点
+longitude = 139.7005
 credit = "FNNプライムオンライン"
 
 [[dashboard.cameras]]
 name = "東京"
 title = "新宿"
 youtube_video = "lA6TaaMGgDo"
+latitude = 35.6957   # 西武新宿駅前（ユニカビジョン）
+longitude = 139.7002
 credit = "インフォ新宿 channel"
 
 [[dashboard.cameras]]
 name = "東京"
 title = "羽田空港"
 youtube_video = "2f9NOSw-FqM"
+latitude = 35.5487   # 羽田空港 第1ターミナル
+longitude = 139.7850
 credit = "TBS NEWS DIG"
 
 [[dashboard.cameras]]
 name = "札幌"
 title = "大通"
 youtube_video = "RBHsITnIoI0"
+latitude = 43.0622   # さっぽろ創世スクエア
+longitude = 141.3560
 credit = "朝日新聞LIVE"
 
 [[dashboard.cameras]]
 name = "札幌"
 title = "札幌駅"
 youtube_video = "gaNLXSEUVRw"
+latitude = 43.0686   # JR札幌駅
+longitude = 141.3508
 credit = "HTB北海道テレビ"
 
 [[dashboard.cameras]]
 name = "札幌"
 title = "すすきの"
 youtube_video = "wRYonRnKsKw"
+latitude = 43.0555   # すすきの交差点
+longitude = 141.3531
 credit = "SODANEチャンネル"
 
 [[dashboard.cameras]]
 name = "札幌"
 title = "狸小路"
 youtube_video = "Hb5_1u3iWpU"
+latitude = 43.0577   # 狸小路4丁目
+longitude = 141.3530
 credit = "たぬきやLIVE"
 
 [[dashboard.cameras]]
 name = "札幌"
 title = "新千歳空港"
 youtube_video = "3SKn4LgGJk8"
+latitude = 42.7870   # 新千歳空港ターミナル
+longitude = 141.6810
 credit = "STVニュース北海道"
 
 # 運行状況（飛行機・東京の地下鉄）。公共交通オープンデータセンター（ODPT）から取る

@@ -53,6 +53,9 @@ class Camera:
     youtube_video: str = ""
     youtube_channel: str = ""
     credit: str = ""  # 配信者・権利者の表示
+    # カメラのおおよその位置（WGS84）。書けば拠点の地図にカメラの印を出す
+    latitude: float | None = None
+    longitude: float | None = None
 
 
 MAX_CAMERA_PLACES = 2  # カメラの枠（name ごと）の数
@@ -138,12 +141,20 @@ def parse_camera(data: dict[str, Any]) -> Camera:
         raise ValueError("dashboard.cameras は youtube_video・youtube_channel のどちらか 1 つ")
     if not _YOUTUBE_ID.match(video or channel):
         raise ValueError(f"YouTube の ID が正しくありません: {video or channel!r}")
+    lat, lon = data.get("latitude"), data.get("longitude")
+    if (lat is None) != (lon is None):
+        raise ValueError("dashboard.cameras の latitude・longitude は両方書くか、両方書かない")
+    if lat is not None and lon is not None:
+        lat, lon = float(lat), float(lon)
+        _check_lat_lon(lat, lon)
     return Camera(
         name=str(data["name"]),
         title=str(data.get("title", "")),
         youtube_video=video,
         youtube_channel=channel,
         credit=str(data.get("credit", "")),
+        latitude=lat,
+        longitude=lon,
     )
 
 

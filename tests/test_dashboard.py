@@ -7,7 +7,7 @@ from datetime import UTC, datetime, timedelta
 import pytest
 
 from raspberrypi_env_station.config import parse_config
-from raspberrypi_env_station.dashboard import downsample, make_server
+from raspberrypi_env_station.dashboard import PageVersion, downsample, make_server
 from raspberrypi_env_station.storage import Storage
 
 
@@ -84,6 +84,43 @@ def test_config(server):
             "zoom": 11,
         },
     ]
+
+
+def test_version_changes_when_page_is_rebuilt(tmp_path):
+    web = tmp_path / "build"
+    web.mkdir()
+    index = web / "index.html"
+    index.write_text("<!doctype html><title>v1</title>", encoding="utf-8")
+    config = parse_config({"database": str(tmp_path / "none.sqlite")})
+    srv = make_server(config, web, "127.0.0.1", 0)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        url = f"http://127.0.0.1:{srv.server_address[1]}/api/version"
+        body = get_json(url)
+        assert list(body) == ["version"] and isinstance(body["version"], str)
+        first = body["version"]
+        assert get_json(url)["version"] == first  # 何も変えなければ同じ
+        index.write_text("<!doctype html><title>v2 rebuilt</title>", encoding="utf-8")
+        assert get_json(url)["version"] != first
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_version_changes_with_config(tmp_path):
+    web = tmp_path / "build"
+    web.mkdir()
+    (web / "index.html").write_text("<!doctype html>", encoding="utf-8")
+    a = parse_config({"database": str(tmp_path / "none.sqlite")})
+    b = parse_config(
+        {
+            "database": str(tmp_path / "none.sqlite"),
+            "dashboard": {"cameras": [{"name": "東京", "youtube_video": "abc"}]},
+        }
+    )
+    assert PageVersion(a, web).get() == PageVersion(a, web).get()
+    assert PageVersion(a, web).get() != PageVersion(b, web).get()
+    assert PageVersion(a, tmp_path / "none").get()  # ビルドが無くても返す
 
 
 def test_latest_per_metric(server):
@@ -201,6 +238,42 @@ def test_parse_cameras():
     ],
 )
 def test_parse_cameras_rejects_bad(camera):
+    with pytest.raises(ValueError):
+        parse_config({"dashboard": {"cameras": [camera]}})
+
+
+def test_parse_camera_position():
+    cfg = parse_config(
+        {
+            "dashboard": {
+                "cameras": [
+                    {
+                        "name": "東京",
+                        "youtube_video": "abc",
+                        "latitude": 35.6995,
+                        "longitude": 139.7653,
+                    },
+                    {"name": "東京", "youtube_video": "def"},  # 位置は書かなくてよい
+                ]
+            }
+        }
+    )
+    with_pos, without = cfg.dashboard.cameras
+    assert (with_pos.latitude, with_pos.longitude) == (35.6995, 139.7653)
+    assert without.latitude is None and without.longitude is None
+
+
+@pytest.mark.parametrize(
+    "position",
+    [
+        {"latitude": 35.7},  # 片方だけ
+        {"longitude": 139.7},
+        {"latitude": 95, "longitude": 139.7},  # 範囲外
+        {"latitude": 35.7, "longitude": 200},
+    ],
+)
+def test_parse_camera_position_rejects_bad(position):
+    camera = {"name": "東京", "youtube_video": "abc", **position}
     with pytest.raises(ValueError):
         parse_config({"dashboard": {"cameras": [camera]}})
 

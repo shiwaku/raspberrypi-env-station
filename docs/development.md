@@ -26,9 +26,14 @@ uv run ruff check
 uv run ruff format
 
 cd web
+pnpm test    # vitest（画面の計算のテスト）
 pnpm check   # svelte-check（TypeScript の型チェック）
 pnpm build
 ```
+
+画面のテストは `web/src/lib/` の中に、試すファイルと並べて `○○.test.ts` の名前で置く。
+着陸・離陸の分け方、運行状況の行、警報の表示、お知らせの文など、画面を使わない計算だけを試している。
+`pnpm exec vitest` なら、ファイルを直すたびにテストをやり直す。
 
 ---
 

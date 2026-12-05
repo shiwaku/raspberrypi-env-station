@@ -2,6 +2,7 @@
 
 qzss_dcr は I2C を直接読めないので、受信機が I2C に出すバイト列を TCP（既定 127.0.0.1:2101）に流し、
 TCP で受けたバイト列（qzss_dcr が送る L1S の設定など）を I2C で受信機に書き込む。中身は加工しない。
+あわせて、受信機の NMEA から衛星と位置の要約を data/gnss/status.json に書く（gnss_status.py）。
 
 uv run gnss-relay                      # 実機（I2C バス 1、アドレス 0x42）
 python3 qzss_dcr.py --tcp localhost:2101 --configure-m10 --ubx-port I2C
@@ -18,7 +19,10 @@ import selectors
 import signal
 import socket
 import time
+from pathlib import Path
 from typing import Protocol
+
+from raspberrypi_env_station.gnss_status import DEFAULT_PATH, StatusWriter
 
 log = logging.getLogger("raspberrypi_env_station.gnss_relay")
 
@@ -109,8 +113,16 @@ def split_writes(pending: bytes) -> tuple[list[bytes], bytes]:
 class Relay:
     """I2C の受信機と TCP クライアントのあいだでバイト列を中継する。"""
 
-    def __init__(self, port: Port, host: str, tcp_port: int, interval_s: float) -> None:
+    def __init__(
+        self,
+        port: Port,
+        host: str,
+        tcp_port: int,
+        interval_s: float,
+        status: StatusWriter | None = None,
+    ) -> None:
         self.port = port
+        self.status = status  # 受信のようす（衛星と位置）を書く。None なら書かない
         self.interval_s = interval_s
         self.server = socket.create_server((host, tcp_port))
         self.server.setblocking(False)
@@ -142,6 +154,8 @@ class Relay:
             self.port_recovered()
         if data:
             self.broadcast(data)
+            if self.status is not None:
+                self.status.feed(data)
         timeout = max(0.0, self.interval_s - (time.monotonic() - started))
         for key, _ in self.selector.select(timeout):
             if key.fileobj is self.server:
@@ -222,6 +236,11 @@ def main() -> None:
     parser.add_argument(
         "--interval", type=float, default=0.05, help="受信機を読む間隔（秒、1.5 未満）"
     )
+    parser.add_argument(
+        "--status-file",
+        default=str(DEFAULT_PATH),
+        help="衛星と位置の要約を書く JSON（空にすると書かない）",
+    )
     parser.add_argument("-v", "--verbose", action="store_true")
     args = parser.parse_args()
 
@@ -232,7 +251,8 @@ def main() -> None:
     if not 0 < args.interval < 1.5:
         parser.error("--interval は 0 より大きく 1.5 秒未満にする（受信機が出力を止めるため）")
 
-    relay = Relay(UbloxI2C(args.bus, args.address), args.host, args.port, args.interval)
+    status = StatusWriter(Path(args.status_file)) if args.status_file else None
+    relay = Relay(UbloxI2C(args.bus, args.address), args.host, args.port, args.interval, status)
 
     def handle_stop(*_: object) -> None:
         relay.stopped = True
