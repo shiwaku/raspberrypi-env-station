@@ -13,12 +13,21 @@ import { initialFlowTrack, stepFlow, type FlowTrack } from './notices.ts';
 
 /** 数える範囲（km）。地図にも同じ半径の円を描く */
 export const COUNT_RADIUS_KM = 50;
-/** 滑走路の使われ方を覚えておく時間（ms） */
-const RUNWAY_WINDOW_MS = 15 * 60_000;
-/** 航跡を残す時間（ms） */
-const TRAIL_MS = 10 * 60_000;
-/** サーバーが ADS-B を取り直す間隔（秒）の既定。/api/aircraft が返さないときに使う */
-export const DEFAULT_INTERVAL_S = 30;
+/**
+ * サーバーが ADS-B を取り直す間隔（秒）の既定。/api/aircraft が返さないときに使う。
+ * adsb.lol の 1 日 500 回に収めるため、2 空港なら 6 分ごとになる
+ */
+export const DEFAULT_INTERVAL_S = 360;
+
+/** 滑走路の使われ方を覚えておく時間（ms）。取り直す間隔が長くても 5 回分は覚える */
+export function runwayWindowMs(intervalS: number): number {
+	return Math.max(15 * 60_000, 5 * intervalS * 1000);
+}
+
+/** 航跡を残す時間（ms）。取り直す間隔が長くても 3 回分は残して線にする */
+export function trailMs(intervalS: number): number {
+	return Math.max(10 * 60_000, 3 * intervalS * 1000);
+}
 
 /**
  * env-dashboard からこれより長く新しい値が届かなければ「受信なし」にする（ms）。
@@ -129,7 +138,7 @@ export class AirportLive {
 			this.trails.set(ac.hex, list);
 		}
 		for (const [hex, list] of this.trails) {
-			const kept = list.filter((x) => now - x.t < TRAIL_MS);
+			const kept = list.filter((x) => now - x.t < trailMs(this.intervalS));
 			if (kept.length === 0) this.trails.delete(hex);
 			else this.trails.set(hex, kept);
 		}
@@ -138,7 +147,8 @@ export class AirportLive {
 			const use = runwayUseOf(ac, this.airport);
 			if (use) uses.set(ac.hex, { use, at: now });
 		}
-		for (const [hex, v] of uses) if (now - v.at > RUNWAY_WINDOW_MS) uses.delete(hex);
+		const windowMs = runwayWindowMs(this.intervalS);
+		for (const [hex, v] of uses) if (now - v.at > windowMs) uses.delete(hex);
 		this.runwayUses = uses;
 		this.data = next;
 		this.version += 1;

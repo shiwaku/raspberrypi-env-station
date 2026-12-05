@@ -7,12 +7,13 @@ import urllib.request
 import pytest
 
 from raspberrypi_env_station.aircraft import (
-    LOL_RESERVE,
+    RESERVE,
     AdsbClient,
     AircraftCache,
     AircraftConfig,
     FetchResult,
     Quota,
+    min_interval_s,
     normalize,
 )
 from raspberrypi_env_station.config import parse_config
@@ -63,20 +64,18 @@ def test_normalize_skips_without_position_or_hex(missing):
 
 
 class StubClient(AdsbClient):
-    """HTTP の代わりに、取得元ごとに決めた応答を返す。"""
+    """HTTP の代わりに、決めた応答を返す。"""
 
-    def __init__(self, primary="adsb.lol", lol=None, fi=None):
-        super().__init__(primary)
-        self.responses = {"api.adsb.lol": lol, "opendata.adsb.fi": fi}
+    def __init__(self, lol=None):
+        super().__init__()
+        self.response = lol
         self.calls = []
 
     def _get(self, url):
-        host = url.split("/")[2]
-        self.calls.append(host)
-        resp = self.responses[host]
-        if resp is None:
+        self.calls.append(url.split("/")[2])
+        if self.response is None:
             raise urllib.error.URLError("unreachable")
-        return resp
+        return self.response
 
 
 LOL_OK = (
@@ -88,44 +87,55 @@ LOL_OK = (
     },
     {"now": 1796002880001, "ac": [RAW_AIRBORNE, {"hex": "nopos"}]},
 )
-FI_OK = (200, {}, {"now": 1796002880, "aircraft": [RAW_GROUND]})
 
 
-def test_fetch_prefers_adsb_lol_and_records_quota():
-    client = StubClient(lol=LOL_OK, fi=FI_OK)
+def test_fetch_records_quota():
+    client = StubClient(lol=LOL_OK)
     r = client.fetch(139.78, 35.55)
     assert r.source == "adsb.lol" and [a["hex"] for a in r.aircraft] == ["861e9a"]
     assert client.quota is not None and (client.quota.remaining, client.quota.limit) == (499, 500)
     assert client.calls == ["api.adsb.lol"]
 
 
-def test_fetch_switches_to_adsb_fi_when_quota_is_low():
-    client = StubClient(lol=LOL_OK, fi=FI_OK)
-    client.quota = Quota(LOL_RESERVE, 500, time.time() + 3600)
-    r = client.fetch(139.78, 35.55)
-    assert r.source == "adsb.fi" and client.calls == ["opendata.adsb.fi"]
-    assert r.now_ms == 1796002880000  # 秒をミリ秒にする
+def test_fetch_pauses_when_quota_is_low():
+    client = StubClient(lol=LOL_OK)
+    client.quota = Quota(RESERVE, 500, time.time() + 3600)
+    with pytest.raises(RuntimeError, match="休みます"):
+        client.fetch(139.78, 35.55)
+    assert client.calls == []  # 上限が戻るまで取りに行かない
 
 
 def test_quota_comes_back_after_reset():
-    client = StubClient(lol=LOL_OK, fi=FI_OK)
+    client = StubClient(lol=LOL_OK)
     client.quota = Quota(0, 500, time.time() - 1)
     assert client.fetch(139.78, 35.55).source == "adsb.lol"
 
 
-def test_429_blocks_adsb_lol_until_reset():
-    client = StubClient(lol=(429, {"X-RateLimit-Reset": "600"}, None), fi=FI_OK)
-    assert client.fetch(139.78, 35.55).source == "adsb.fi"
+def test_429_blocks_until_reset():
+    client = StubClient(lol=(429, {"X-RateLimit-Reset": "600"}, None))
+    with pytest.raises(RuntimeError, match="HTTP 429"):
+        client.fetch(139.78, 35.55)
     assert client.quota is not None and client.quota.remaining == 0
     client.calls.clear()
-    client.fetch(139.78, 35.55)
-    assert client.calls == ["opendata.adsb.fi"]  # 上限が戻るまで adsb.lol に行かない
+    with pytest.raises(RuntimeError, match="休みます"):
+        client.fetch(139.78, 35.55)
+    assert client.calls == []
 
 
-def test_fetch_raises_when_both_fail():
-    client = StubClient(lol=(503, {}, None), fi=None)
+def test_fetch_raises_on_http_error():
+    client = StubClient(lol=(503, {}, None))
     with pytest.raises(RuntimeError, match="adsb.lol: HTTP 503"):
         client.fetch(139.78, 35.55)
+
+
+def test_fetch_interval_stays_within_daily_budget():
+    assert min_interval_s(2) == 360 and min_interval_s(1) == 180
+    for n in (1, 2):
+        cfg = AircraftConfig(airports=("HND", "CTS")[:n])
+        assert n * 86400 / cfg.fetch_interval_s <= 480
+    # 設定で長くはできるが、短くはできない
+    assert AircraftConfig(airports=("HND",), interval_s=30).fetch_interval_s == 180
+    assert AircraftConfig(airports=("HND",), interval_s=600).fetch_interval_s == 600
 
 
 class FakeAdsb:
@@ -137,7 +147,7 @@ class FakeAdsb:
     def fetch(self, lon, lat):
         self.calls.append((lon, lat))
         if self.fail:
-            raise RuntimeError("adsb.lol: HTTP 503 / adsb.fi: HTTP 503")
+            raise RuntimeError("adsb.lol: HTTP 503")
         return FetchResult("adsb.lol", 1796002880001, [normalize(RAW_AIRBORNE)])
 
 
@@ -160,8 +170,7 @@ def test_refresh_keeps_last_values_on_error():
     [
         {"airports": ["NRT"]},
         {"airports": ["HND", "HND"]},
-        {"airports": ["HND"], "primary": "adsbexchange"},
-        {"airports": ["HND"], "interval_s": 5},
+        {"airports": ["HND"], "interval_s": -1},
     ],
 )
 def test_parse_aircraft_rejects_bad_values(aircraft):
@@ -172,8 +181,16 @@ def test_parse_aircraft_rejects_bad_values(aircraft):
 def test_parse_aircraft():
     cfg = parse_config({"aircraft": {"airports": ["hnd", "cts"]}}).aircraft
     assert cfg.airports == ("HND", "CTS") and cfg.enabled
-    assert (cfg.primary, cfg.interval_s) == ("adsb.lol", 30)
+    assert cfg.fetch_interval_s == 360
     assert not parse_config({}).aircraft.enabled
+
+
+def test_parse_aircraft_ignores_old_primary():
+    # adsb.fi を使っていたころの設定もそのまま読める
+    cfg = parse_config(
+        {"aircraft": {"airports": ["HND"], "primary": "adsb.fi", "interval_s": 30}}
+    ).aircraft
+    assert cfg.airports == ("HND",) and cfg.fetch_interval_s == 180
 
 
 def _get_json(srv, path):
@@ -196,7 +213,7 @@ def test_api_aircraft(tmp_path):
     try:
         assert _get_json(srv, "/api/aircraft") == (
             200,
-            {"enabled": True, "airports": ["HND"], "interval_s": 30},
+            {"enabled": True, "airports": ["HND"], "interval_s": 180},
         )
         status, body = _get_json(srv, "/api/aircraft/hnd")
         assert status == 200
@@ -213,7 +230,7 @@ def test_api_aircraft_index_has_interval(tmp_path):
     config = parse_config(
         {
             "database": str(tmp_path / "none.sqlite"),
-            "aircraft": {"airports": ["HND", "CTS"], "interval_s": 350},
+            "aircraft": {"airports": ["HND", "CTS"], "interval_s": 30},
         }
     )
     cache = AircraftCache(config.aircraft, FakeAdsb())  # type: ignore[arg-type]
@@ -222,7 +239,8 @@ def test_api_aircraft_index_has_interval(tmp_path):
     try:
         status, body = _get_json(srv, "/api/aircraft")
         assert status == 200
-        assert body["interval_s"] == 350  # 画面はこの間隔に合わせて「受信なし」の判定を変える
+        # 設定より実際の間隔（2 空港なら 360 秒）を返す。画面はこれに合わせて問い合わせる
+        assert body["interval_s"] == 360
     finally:
         srv.shutdown()
         srv.server_close()

@@ -39,7 +39,7 @@ const num = (v: unknown): number | null => (typeof v === 'number' && Number.isFi
 const str = (v: unknown): string | null =>
 	typeof v === 'string' && v.trim() !== '' ? v.trim() : null;
 
-/** adsb.lol・adsb.fi（どちらも ADSBExchange v2 互換）の1機分を Aircraft にする */
+/** adsb.lol（ADSBExchange v2 互換）の1機分を Aircraft にする */
 export function normalize(raw: Record<string, unknown>): Aircraft | null {
 	const lon = num(raw.lon);
 	const lat = num(raw.lat);

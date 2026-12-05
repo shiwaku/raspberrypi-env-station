@@ -159,7 +159,7 @@ def aircraft_index(cache: AircraftCache | None) -> dict[str, Any]:
     return {
         "enabled": True,
         "airports": list(cache.config.airports),
-        "interval_s": cache.config.interval_s,
+        "interval_s": cache.config.fetch_interval_s,
     }
 
 

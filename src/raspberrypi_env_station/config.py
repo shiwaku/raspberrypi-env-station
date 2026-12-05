@@ -1,15 +1,18 @@
 """TOML 設定ファイルの読み込み。"""
 
+import logging
 import re
 import tomllib
 from dataclasses import dataclass, field
 from pathlib import Path
 from typing import Any
 
-from raspberrypi_env_station.aircraft import AIRPORT_CENTERS, SOURCES, AircraftConfig
+from raspberrypi_env_station.aircraft import AIRPORT_CENTERS, AircraftConfig
 from raspberrypi_env_station.qzss import QzssConfig
 from raspberrypi_env_station.transit import TransitConfig
 from raspberrypi_env_station.weather import WeatherArea
+
+log = logging.getLogger("raspberrypi_env_station.config")
 
 
 @dataclass(frozen=True)
@@ -207,9 +210,6 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
     )
 
 
-MIN_AIRCRAFT_INTERVAL_S = 10  # adsb.fi は 1 秒 1 回まで。空港が増えても間に合うよう余裕をみる
-
-
 def parse_aircraft(data: dict[str, Any] | None) -> AircraftConfig:
     if not data:
         return AircraftConfig()
@@ -220,13 +220,12 @@ def parse_aircraft(data: dict[str, Any] | None) -> AircraftConfig:
         raise ValueError(f"aircraft.airports に同じ空港が 2 回あります: {list(airports)}")
     if len(airports) > MAX_OFFICES:
         raise ValueError(f"aircraft.airports は {MAX_OFFICES} つまでにしてください")
-    primary = str(data.get("primary", "adsb.lol"))
-    if primary not in SOURCES:
-        raise ValueError(f"aircraft.primary は {list(SOURCES)} のどちらか: {primary}")
-    interval = float(data.get("interval_s", 30))
-    if interval < MIN_AIRCRAFT_INTERVAL_S:
-        raise ValueError(f"aircraft.interval_s は {MIN_AIRCRAFT_INTERVAL_S} 秒以上にしてください")
-    return AircraftConfig(airports=airports, primary=primary, interval_s=interval)  # type: ignore[arg-type]
+    if "primary" in data:  # 取得元は adsb.lol だけになった。古い設定も読めるよう無視する
+        log.warning("aircraft.primary はもう使いません（取得元は adsb.lol だけ）")
+    interval = float(data.get("interval_s", 0))
+    if interval < 0:
+        raise ValueError("aircraft.interval_s は 0 以上にしてください")
+    return AircraftConfig(airports=airports, interval_s=interval)
 
 
 def parse_qzss(data: dict[str, Any] | None) -> QzssConfig:

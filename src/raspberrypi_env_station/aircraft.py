@@ -1,14 +1,12 @@
 """空港のまわりを飛ぶ飛行機の位置を、ADS-B の受信データから取る。
 
-adsb.lol と adsb.fi はどちらも ADSBExchange v2 互換の API で、受信局の数は adsb.lol の方が多い
-（新千歳のまわりで差が出る）。
+取得元は adsb.lol（ADSBExchange v2 互換の API）だけを使う。キーなしで 1 IP あたり 1 日 500 回まで
+（応答の x-ratelimit-* で残りがわかる）。データは ODbL。adsb.fi は非商用の利用に限るので使わない。
 
-- adsb.lol: 1 日 500 回まで（応答の x-ratelimit-* で残りがわかる）。データは ODbL
-- adsb.fi: 1 秒 1 回まで。日の上限はない。非商用の利用に限る
-
-既定は adsb.lol で、残りが少なくなったら（または断られたら）上限が戻るまで adsb.fi に切り替える。
-取得は env-dashboard の中で interval_s ごとに空港ごと 1 回だけ行い、画面からの問い合わせでは
-手元の値を返す。画面（web/src/lib/aircraft.ts）が japan-airport-live と同じ形で読めるよう、
+1 日の回数が DAILY_BUDGET に収まるよう、空港の数から取り直す間隔の下限を決める（2 空港なら 6 分）。
+それでも残りが RESERVE 回以下になったら（または断られたら）、上限が戻るまで取りに行かない。
+取得は env-dashboard の中で空港ごとに 1 回ずつ行い、画面からの問い合わせでは手元の値を返す。
+画面（web/src/lib/airport/aircraft.ts）が japan-airport-live と同じ形で読めるよう、
 返す値のキーは japan-airport-live の API に合わせる（fetchedAt・onGround など）。
 """
 
@@ -23,8 +21,7 @@ from typing import Any, Literal
 
 log = logging.getLogger("raspberrypi_env_station.aircraft")
 
-Source = Literal["adsb.lol", "adsb.fi"]
-SOURCES: tuple[Source, ...] = ("adsb.lol", "adsb.fi")
+Source = Literal["adsb.lol"]
 
 # 空港の基準点（経度, 緯度）。web/src/lib/airports.ts と同じ値にする
 AIRPORT_CENTERS: dict[str, tuple[float, float]] = {
@@ -33,8 +30,8 @@ AIRPORT_CENTERS: dict[str, tuple[float, float]] = {
 }
 
 RADIUS_NM = 40  # 空港から半径何海里を取るか（約 74km）
-LOL_RESERVE = 20  # adsb.lol の残りがこの回数以下になったら adsb.fi に切り替える
-FI_MIN_GAP_S = 1.1  # adsb.fi は 1 秒 1 回まで
+DAILY_BUDGET = 480  # 1 日に取る回数の上限。adsb.lol の 500 回から少し残す
+RESERVE = 20  # adsb.lol の残りがこの回数以下になったら、上限が戻るまで取りに行かない
 TIMEOUT_S = 20
 USER_AGENT = "raspberrypi-env-station"
 
@@ -42,14 +39,22 @@ USER_AGENT = "raspberrypi-env-station"
 @dataclass(frozen=True)
 class AircraftConfig:
     airports: tuple[str, ...] = ()  # AIRPORT_CENTERS のコード
-    primary: Source = "adsb.lol"
-    # 空港ごとに何秒おきに取るか。2 空港を 30 秒おきだと 1 日 5,760 回になり、
-    # adsb.lol の 500 回は約 2 時間で尽きて、残りは adsb.fi から取る
-    interval_s: float = 30
+    # 空港ごとに何秒おきに取るかの希望。min_interval_s より短くはできない（長くはできる）
+    interval_s: float = 0
 
     @property
     def enabled(self) -> bool:
         return bool(self.airports)
+
+    @property
+    def fetch_interval_s(self) -> float:
+        """実際に取り直す間隔（秒）。"""
+        return max(self.interval_s, min_interval_s(len(self.airports)))
+
+
+def min_interval_s(n_airports: int) -> float:
+    """n 空港を 1 日 DAILY_BUDGET 回に収める、空港ごとの間隔（秒）。2 空港なら 360 秒。"""
+    return 86400 * max(1, n_airports) / DAILY_BUDGET
 
 
 def _num(v: Any) -> float | None:
@@ -62,7 +67,7 @@ def _str(v: Any) -> str | None:
 
 
 def normalize(raw: dict[str, Any]) -> dict[str, Any] | None:
-    """adsb.lol・adsb.fi の 1 機分を画面に出す形にする。位置か機体の番号がなければ None。"""
+    """adsb.lol の 1 機分を画面に出す形にする。位置か機体の番号がなければ None。"""
     lon, lat, hex_ = _num(raw.get("lon")), _num(raw.get("lat")), _str(raw.get("hex"))
     if lon is None or lat is None or hex_ is None:
         return None
@@ -109,12 +114,10 @@ class FetchResult:
 
 
 class AdsbClient:
-    """adsb.lol と adsb.fi を、上限を見ながら使い分ける。"""
+    """adsb.lol から、上限を見ながら取る。"""
 
-    def __init__(self, primary: Source = "adsb.lol") -> None:
-        self.primary = primary
+    def __init__(self) -> None:
         self.quota: Quota | None = None  # adsb.lol の残り
-        self._fi_last = 0.0
 
     def _get(self, url: str) -> tuple[int, dict[str, str], Any]:
         req = urllib.request.Request(url, headers={"User-Agent": USER_AGENT})
@@ -128,9 +131,15 @@ class AdsbClient:
         q = self.quota
         if q is None or (now or time.time()) >= q.reset_at:
             return True
-        return q.remaining > LOL_RESERVE
+        return q.remaining > RESERVE
 
-    def fetch_lol(self, lon: float, lat: float) -> FetchResult:
+    def fetch(self, lon: float, lat: float) -> FetchResult:
+        """機体を取る。残りが少ないあいだは取りに行かずにエラーにする（前の値が残る）。"""
+        if not self.lol_available():
+            q = self.quota
+            assert q is not None
+            back = time.strftime("%H:%M", time.localtime(q.reset_at))
+            raise RuntimeError(f"adsb.lol の残りが {q.remaining} 回なので {back} まで休みます")
         status, headers, body = self._get(f"https://api.adsb.lol/v2/point/{lat}/{lon}/{RADIUS_NM}")
         h = {k.lower(): v for k, v in headers.items()}
         remaining = _first_int(h.get("x-ratelimit-remaining"))
@@ -148,43 +157,6 @@ class AdsbClient:
             [a for a in map(normalize, body.get("ac") or []) if a is not None],
         )
 
-    def fetch_fi(self, lon: float, lat: float) -> FetchResult:
-        wait = self._fi_last + FI_MIN_GAP_S - time.monotonic()
-        if wait > 0:
-            time.sleep(wait)
-        self._fi_last = time.monotonic()
-        status, _, body = self._get(
-            f"https://opendata.adsb.fi/api/v2/lat/{lat}/lon/{lon}/dist/{RADIUS_NM}"
-        )
-        if status != 200 or body is None:
-            raise RuntimeError(f"adsb.fi: HTTP {status}")
-        now = body.get("now")
-        # adsb.fi の now は秒のことがある
-        now_ms = int(now * 1000 if now and now < 1e12 else now or time.time() * 1000)
-        return FetchResult(
-            "adsb.fi",
-            now_ms,
-            [a for a in map(normalize, body.get("aircraft") or []) if a is not None],
-        )
-
-    def fetch(self, lon: float, lat: float) -> FetchResult:
-        """先に使う取得元から順に試す。adsb.lol の残りが少なければ飛ばす。"""
-        use_lol_first = self.primary == "adsb.lol" and self.lol_available()
-        order: tuple[Source, ...] = (
-            ("adsb.lol", "adsb.fi") if use_lol_first else ("adsb.fi", "adsb.lol")
-        )
-        errors = []
-        for source in order:
-            if source == "adsb.lol" and not self.lol_available():
-                continue
-            try:
-                if source == "adsb.lol":
-                    return self.fetch_lol(lon, lat)
-                return self.fetch_fi(lon, lat)
-            except (RuntimeError, OSError, ValueError) as e:
-                errors.append(str(e))
-        raise RuntimeError(" / ".join(errors) or "ADS-B を取得できませんでした")
-
 
 @dataclass
 class AirportSnapshot:
@@ -196,11 +168,11 @@ class AirportSnapshot:
 
 
 class AircraftCache:
-    """interval_s ごとに各空港の機体を取り直して、最新の値を持っておく。"""
+    """fetch_interval_s ごとに各空港の機体を取り直して、最新の値を持っておく。"""
 
     def __init__(self, config: AircraftConfig, client: AdsbClient | None = None) -> None:
         self.config = config
-        self.client = client or AdsbClient(config.primary)
+        self.client = client or AdsbClient()
         self._lock = threading.Lock()
         self._snapshots = {code: AirportSnapshot() for code in config.airports}
         self._stop = threading.Event()
@@ -246,7 +218,7 @@ class AircraftCache:
         def loop() -> None:
             while not self._stop.is_set():
                 self.refresh()
-                self._stop.wait(self.config.interval_s)
+                self._stop.wait(self.config.fetch_interval_s)
 
         threading.Thread(target=loop, name="aircraft", daemon=True).start()
 
