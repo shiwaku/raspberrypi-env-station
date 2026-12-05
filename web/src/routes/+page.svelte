@@ -27,7 +27,7 @@
 		LEVEL_TEXT,
 		TEMP_RANGE
 	} from '#lib/co2.ts';
-	import DotChart from '#lib/DotChart.svelte';
+	import LineChart from '#lib/LineChart.svelte';
 	import { buildNotices } from '#lib/notices.ts';
 	import OfficesMap from '#lib/OfficesMap.svelte';
 	import Ticker from '#lib/Ticker.svelte';
@@ -371,14 +371,14 @@
 
 			<div class="flex flex-col px-9 pt-[22px] pb-[18px]">
 				<div class="mb-3 flex justify-between text-[24px] font-medium text-muted">
-					<span>CO₂　過去24時間</span>
+					<span>CO₂　過去24時間（ppm）</span>
 					<span
 						><span class="text-ok">■</span>〜800 <span class="text-warn">■</span
 						>800〜1000 <span class="text-bad">■</span>1000〜</span
 					>
 				</div>
 				<div class="min-h-0 flex-1">
-					<DotChart points={co2Series} />
+					<LineChart points={co2Series} />
 				</div>
 			</div>
 		</div>
