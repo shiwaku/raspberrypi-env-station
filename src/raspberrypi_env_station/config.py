@@ -140,6 +140,9 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
     railways = tuple(data.get("railways", []))
     if bad := [r for r in railways if not str(r).startswith("odpt.Railway:")]:
         raise ValueError(f"railways は odpt.Railway: で始まる ID にしてください: {bad}")
+    focus = tuple(data.get("focus_railways", []))
+    if bad := [r for r in focus if not str(r).startswith("odpt.Railway:")]:
+        raise ValueError(f"focus_railways は odpt.Railway: で始まる ID にしてください: {bad}")
     interval = float(data.get("interval_s", 300))
     if interval < 60:
         raise ValueError("transit.interval_s は 60 秒以上にしてください（ODPT に負荷をかけない）")
@@ -149,6 +152,8 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
         flight_routes=tuple(routes),
         airlines=airlines,
         railways=railways,
+        focus_railways=focus,
+        focus_label=str(data.get("focus_label", "")),
         contact=str(data.get("contact", "")),
     )
 

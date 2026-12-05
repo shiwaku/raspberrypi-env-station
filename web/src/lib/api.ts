@@ -54,6 +54,8 @@ export interface Train {
 	railway: string;
 	name: string;
 	operator: string;
+	/** いつも上に出す路線（オフィスの最寄り駅の路線など） */
+	focus?: boolean;
 	status: string | null;
 	text: string | null;
 	cause: string | null;
@@ -70,6 +72,8 @@ export type Transit =
 			error: string | null;
 			sources: string[];
 			contact: string;
+			/** いつも上に出す路線の見出し（「御茶ノ水駅」など） */
+			focus_label?: string;
 			airports: Record<string, string>;
 			routes: [string, string][];
 	  };

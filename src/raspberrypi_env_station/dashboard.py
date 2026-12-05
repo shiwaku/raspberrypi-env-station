@@ -128,6 +128,7 @@ def transit_body(config: Config, cache: TransitCache | None) -> dict[str, Any]:
         "error": snap.error,
         "sources": sources(tc),
         "contact": tc.contact,
+        "focus_label": tc.focus_label,
         "airports": AIRPORTS,
         "routes": [list(r) for r in tc.flight_routes],
     }

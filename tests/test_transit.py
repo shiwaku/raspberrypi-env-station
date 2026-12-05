@@ -4,7 +4,7 @@ import urllib.request
 
 import pytest
 
-from raspberrypi_env_station.config import parse_config
+from raspberrypi_env_station.config import parse_config, parse_transit
 from raspberrypi_env_station.dashboard import make_server
 from raspberrypi_env_station.transit import (
     TransitCache,
@@ -134,6 +134,7 @@ def test_fetch_trains_uses_public_api_for_toei_and_keeps_config_order():
     )
     trains = fetch_trains(client, cfg, {})
     assert [t["railway"] for t in trains] == list(cfg.railways)
+    assert not any(t["focus"] for t in trains)
     public = {c[1]["odpt:operator"]: c[2] for c in client.calls}
     assert public == {"odpt.Operator:Toei": True, "odpt.Operator:TokyoMetro": False}
 
@@ -219,6 +220,7 @@ def test_api_transit(tmp_path):
         assert body["enabled"] is True
         assert body["trains"][0]["text"] == "現在、平常どおり運転しています。"
         assert body["sources"] == ["東京メトロ"] and body["contact"] == "総務"
+        assert body["focus_label"] == ""
         assert body["fetched_at"] is not None and body["error"] is None
         assert "secret" not in json.dumps(body)
     finally:
@@ -237,6 +239,33 @@ def test_api_transit_disabled(tmp_path):
     finally:
         srv.shutdown()
         srv.server_close()
+
+
+def test_focus_railways_come_first_and_are_marked():
+    cfg = parse_transit(
+        {
+            "odpt_token": "x",
+            "railways": ["odpt.Railway:TokyoMetro.Ginza", "odpt.Railway:TokyoMetro.Chiyoda"],
+            "focus_railways": ["odpt.Railway:TokyoMetro.Chiyoda", "odpt.Railway:TokyoMetro.Marunouchi"],
+            "focus_label": "御茶ノ水駅",
+        }
+    )
+    assert cfg.usable_railways == (
+        "odpt.Railway:TokyoMetro.Chiyoda",
+        "odpt.Railway:TokyoMetro.Marunouchi",
+        "odpt.Railway:TokyoMetro.Ginza",
+    )
+    items = [
+        {"odpt:railway": r, "dc:date": "2026-12-05T10:00:00+09:00"} for r in cfg.usable_railways
+    ]
+    trains = fetch_trains(FakeClient(lambda t, p: items), cfg, {})
+    assert [(t["railway"].split(".")[-1], t["focus"]) for t in trains] == [
+        ("Chiyoda", True),
+        ("Marunouchi", True),
+        ("Ginza", False),
+    ]
+    with pytest.raises(ValueError):
+        parse_transit({"focus_railways": ["TokyoMetro.Ginza"]})
 
 
 def test_without_token_only_public_railways_are_used():

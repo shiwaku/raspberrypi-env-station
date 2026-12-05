@@ -135,8 +135,8 @@ body {
 	font-size: 15px;
 	color: #44535b;
 }
-/* 地図の右下（天気の帯の上）に出す */
-.maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
+/* 拠点の地図では右下（天気の帯の上）に出す */
+.offices-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
 	margin: 0 12px 112px 0 !important;
 	border-radius: 6px;
 }

@@ -163,7 +163,7 @@ Python の `env-dashboard` がそのファイルと計測値の API（`/api/conf
 - 下半分: 設置場所（`[station]` の名前）の室内環境。CO₂・室温・湿度の現在値と状態、CO₂ の直近 24 時間を点を積んだ棒グラフ（30 分ごとの平均）で出す
   - 状態は建築物衛生法の基準で判定する。CO₂ は 800ppm 未満を「良好」（緑）、800ppm 以上を「やや高め」（橙）、基準の 1,000ppm 以上を「要換気」（赤）。グラフの縦軸は 400〜1,500ppm。室温は 18〜28℃、湿度は 40〜70% の中なら「基準内」（緑）、外なら「基準外」（橙）
   - 計測値が 5 分以上届かないときは「受信なし」にする
-- 下半分の表示板は 20 秒ごとに「室内環境」「運行状況」「空港周辺」のページを切り替える（右上の印でどのページかわかる）。運行状況と空港周辺は設定があるときだけ出る。`?page=transit`・`?page=airport` を付けて開くとそのページから始まる
+- 下半分の表示板は 20 秒ごとに「室内環境」「運行状況」「空港周辺」のページを切り替える（右上の印でどのページかわかる）。右上の名前を押すとそのページになり、1 分たつと自動の切り替えに戻る。運行状況と空港周辺は設定があるときだけ出る。`?page=transit`・`?page=airport` を付けて開くとそのページから始まる
 - 一番下: お知らせを右から左へ流す（換気の呼びかけ、基準外、計測値が届かない、欠航、地下鉄の遅延・運転見合わせなど）
 - 地図の下端: 拠点ごとの天気予報と警報・注意報を左右に並べる（下の「気象」）
 - ライブ映像は未実装。中身ができるまで画面には出さない
@@ -193,13 +193,13 @@ Python の `env-dashboard` がそのファイルと計測値の API（`/api/conf
 [公共交通オープンデータセンター（ODPT）](https://developer.odpt.org/)から取る。`env-dashboard` が 5 分ごとに取り直し、画面からの問い合わせには手元の値を返す。
 
 - 飛行機: `flight_routes` の路線の JAL・ANA の出発便を、定刻の早い順に 5 便ずつ出す（便名・定刻・変更時刻・ゲート・状況）。出発済みの便は出さない。AIRDO の便は ANA の共同運航便（NH4700 番台など）として出る。スカイマークは ODPT にデータがないので出ない
-- 東京の地下鉄: `railways` の路線の運行情報（平常・遅延・運転見合わせ）
+- 東京の地下鉄: `railways` の路線の運行情報（平常・遅延・運転見合わせ）。`focus_railways` の路線（御茶ノ水駅の丸ノ内線・千代田線など）は `focus_label` の見出しでいつも上に出し、ほかの路線は乱れているときだけ 1 行ずつ出して、平常ならまとめて 1 行にする
 - 札幌の鉄道（JR 北海道・札幌市営地下鉄）と JR（新幹線を含む）は、公式の機械可読データがないので出せない（[#12](https://github.com/shiwaku/raspberrypi-env-station/issues/12)）
 
 準備:
 
 1. [ODPT の開発者サイト](https://developer.odpt.org/)で開発者登録をして、アクセストークンを発行する。`api.odpt.org` 用のトークンを使う（公共交通オープンデータチャレンジのトークンは `api-challenge.odpt.org` 用で使えない）
-2. `config.toml` の `[transit]` に `odpt_token`・`flight_routes`・`railways`・`contact` を書く（`config.example.toml` を参照）。`config.toml` はリポジトリに入らない
+2. `config.toml` の `[transit]` に `odpt_token`・`flight_routes`・`railways`・`focus_railways`・`focus_label`・`contact` を書く（`config.example.toml` を参照）。`config.toml` はリポジトリに入らない
 3. `systemctl --user restart env-dashboard`
 
 路線の ID:

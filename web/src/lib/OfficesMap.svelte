@@ -226,7 +226,7 @@
 </script>
 
 <div class="relative h-full w-full overflow-hidden bg-ink">
-	<div bind:this={container} class="h-full w-full"></div>
+	<div bind:this={container} class="offices-map h-full w-full"></div>
 
 	<!-- 背景地図の切り替え（拡大・縮小のボタンの右） -->
 	<div class="absolute top-4 left-[84px] flex overflow-hidden rounded-[10px] bg-plate shadow-[0_2px_8px_rgb(0_40_60/0.2)]" role="group" aria-label="背景地図">

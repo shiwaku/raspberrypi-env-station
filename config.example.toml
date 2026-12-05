@@ -54,12 +54,26 @@ odpt_token = ""
 # 出発空港と到着空港（IATA コード）。JAL・ANA の便を出す（AIRDO は ANA の共同運航便として出る）
 flight_routes = [["CTS", "HND"], ["HND", "CTS"]]
 # 東京の地下鉄の路線（東京メトロはトークンが必要、都営は不要）。ID の一覧は README を参照
+# 東京メトロの路線はまとめて 1 回で取るので、全部書いても ODPT への問い合わせは増えない
+railways = [
+  "odpt.Railway:TokyoMetro.Ginza",
+  "odpt.Railway:TokyoMetro.Marunouchi",
+  "odpt.Railway:TokyoMetro.Hibiya",
+  "odpt.Railway:TokyoMetro.Tozai",
+  "odpt.Railway:TokyoMetro.Chiyoda",
+  "odpt.Railway:TokyoMetro.Yurakucho",
+  "odpt.Railway:TokyoMetro.Hanzomon",
+  "odpt.Railway:TokyoMetro.Namboku",
+  "odpt.Railway:TokyoMetro.Fukutoshin",
+]
+# いつも上に出す路線と、その見出し。ほかの路線は乱れているときだけ 1 行ずつ出し、平常ならまとめる
 # 御茶ノ水駅に関係する路線：丸ノ内線（御茶ノ水）と千代田線（新御茶ノ水）
 # JR の中央線・総武線は ODPT で社内表示に使えるデータがないので出せない
-railways = [
+focus_railways = [
   "odpt.Railway:TokyoMetro.Marunouchi",
   "odpt.Railway:TokyoMetro.Chiyoda",
 ]
+focus_label = "御茶ノ水駅"
 # 画面に出す問い合わせ先（ODPT の規約で必要）
 contact = ""
 

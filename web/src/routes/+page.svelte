@@ -38,6 +38,7 @@
 	const STALE_MS = 5 * 60_000; // これより古い値しか無ければ「受信なし」と出す
 	const TRANSIT_INTERVAL_MS = 60_000; // サーバー側が ODPT から 5 分ごとに取り直す
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
+	const MANUAL_HOLD_MS = 60_000; // ページの名前を押して切り替えたら、これだけ止めてから自動に戻る
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
 	// 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する
@@ -90,6 +91,19 @@
 			tab: '空港'
 		}
 	});
+	// ページは自動で切り替える。名前を押したらそのページにして、しばらく止める
+	let pageTimer: ReturnType<typeof setTimeout> | undefined;
+	function schedulePage(ms: number) {
+		clearTimeout(pageTimer);
+		pageTimer = setTimeout(() => {
+			pageIndex += 1;
+			schedulePage(PAGE_MS);
+		}, ms);
+	}
+	function showPage(p: Page) {
+		pageIndex = pages.indexOf(p);
+		schedulePage(MANUAL_HOLD_MS);
+	}
 	$effect(() => {
 		const i = pages.indexOf(startPage as Page);
 		if (i > 0) {
@@ -163,10 +177,13 @@
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
 			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
-			setInterval(() => (pageIndex += 1), PAGE_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
-		return () => timers.forEach(clearInterval);
+		schedulePage(PAGE_MS);
+		return () => {
+			timers.forEach(clearInterval);
+			clearTimeout(pageTimer);
+		};
 	});
 
 	const fmt = (v: number | null, digits: number) =>
@@ -256,13 +273,16 @@
 			</h1>
 			<div class="flex items-center gap-6">
 				{#if pages.length > 1}
-					<!-- ページの一覧。いま出しているページに色を付ける -->
-					<span class="flex gap-1 rounded-full bg-head p-1" aria-hidden="true">
+					<!-- ページの一覧。いま出しているページに色を付ける。押すとそのページに切り替わる -->
+					<span class="flex gap-1 rounded-full bg-head p-1" role="group" aria-label="ページ">
 						{#each pages as p (p)}
-							<span
-								class="rounded-full px-4 py-1 text-[20px] font-medium {p === page
+							<button
+								type="button"
+								class="cursor-pointer rounded-full px-6 py-1.5 text-[24px] font-medium {p === page
 									? 'bg-brand text-white'
-									: 'text-muted'}">{PAGE_TITLE[p].tab}</span
+									: 'text-muted hover:bg-plate'}"
+								aria-pressed={p === page}
+								onclick={() => showPage(p)}>{PAGE_TITLE[p].tab}</button
 							>
 						{/each}
 					</span>
@@ -279,6 +299,7 @@
 				airports={transit.airports}
 				sources={transit.sources}
 				contact={transit.contact}
+				focusLabel={transit.focus_label ?? ''}
 				error={transit.error}
 			/>
 		{:else if page === 'env'}
