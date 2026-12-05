@@ -73,12 +73,16 @@ def test_summarize_picks_current_and_upcoming():
     s = summarize(f, w, at("13:00"))
     assert s["weather"] == {"text": "晴れ後雨", "label": "今日"}
     assert s["pop"] == {"value": 20, "label": "１２時から１８時まで"}
+    # 昼の発表には今日の午前が無い
+    assert s["pop_halves"] == {"day": "今日", "am": None, "pm": 20}
     assert s["high"] == {"value": 7, "label": "今日日中"}
     assert s["low"] == {"value": 6, "label": "明日朝"}
     assert s["warnings"] == [{"name": "雷注意報", "status": "継続", "level": "advisory"}]
     # 夕方になると、降水確率と最高気温は次の時間帯に進む
     later = summarize(f, w, at("19:00"))
     assert later["pop"]["label"] == "１８時から００時まで"
+    # 今日の午後が終わったら、明日の午前・午後
+    assert later["pop_halves"] == {"day": "明日", "am": 70, "pm": 50}
     assert later["high"]["label"] == "明日日中"
 
 

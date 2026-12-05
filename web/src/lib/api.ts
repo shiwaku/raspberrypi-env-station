@@ -78,6 +78,8 @@ export type Transit =
 export interface OfficeWeather {
 	weather: { text: string; label: string } | null;
 	pop: { value: number; label: string } | null;
+	/** 午前（6〜12 時）・午後（12〜18 時）の降水確率。過ぎた時間帯は null */
+	pop_halves?: { day: string; am: number | null; pm: number | null } | null;
 	high: { value: number; label: string } | null;
 	low: { value: number; label: string } | null;
 	forecast_time?: string | null;

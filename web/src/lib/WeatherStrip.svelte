@@ -16,7 +16,7 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_250px_178px_150px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_220px_168px_230px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
@@ -38,12 +38,27 @@
 		>
 	</div>
 	<div class="flex flex-col gap-0.5 border-r border-rule px-4 py-2">
-		<span class="truncate text-[20px] text-muted">降水確率</span>
-		<span class="text-[32px] leading-tight font-bold whitespace-nowrap tabular-nums"
-			>{weather.pop?.value ?? '—'}<small class="text-[22px] text-muted">%</small>{#if weather.pop}<small
-					class="ml-1 text-[16px] text-muted">{shortPeriod(weather.pop.label)}</small
-				>{/if}</span
-		>
+		{#if weather.pop_halves}
+			{@const ph = weather.pop_halves}
+			<!-- 午前・午後の降水確率（午後が終わったら明日の分） -->
+			<span class="truncate text-[20px] text-muted">降水確率・{ph.day}</span>
+			<span class="flex items-baseline gap-3 text-[32px] leading-tight font-bold whitespace-nowrap tabular-nums">
+				{#each [['午前', ph.am], ['午後', ph.pm]] as const as [label, v] (label)}
+					<span
+						><small class="mr-1 text-[16px] font-medium text-muted">{label}</small>{v ?? '—'}<small
+							class="text-[18px] text-muted">{v == null ? '' : '%'}</small
+						></span
+					>
+				{/each}
+			</span>
+		{:else}
+			<span class="truncate text-[20px] text-muted">降水確率</span>
+			<span class="text-[32px] leading-tight font-bold whitespace-nowrap tabular-nums"
+				>{weather.pop?.value ?? '—'}<small class="text-[22px] text-muted">%</small>{#if weather.pop}<small
+						class="ml-1 text-[16px] text-muted">{shortPeriod(weather.pop.label)}</small
+					>{/if}</span
+			>
+		{/if}
 	</div>
 	<div class="flex min-w-0 flex-col gap-0.5 overflow-hidden px-4 py-2">
 		<span class="truncate text-[20px] text-muted">警報・注意報</span>

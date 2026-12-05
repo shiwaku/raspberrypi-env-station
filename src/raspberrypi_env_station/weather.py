@@ -145,11 +145,40 @@ def _level(name: str) -> str:
     return "advisory"
 
 
+def pop_halves(pops: list[dict], now: datetime) -> dict | None:
+    """午前（6〜12 時）と午後（12〜18 時）の降水確率。
+
+    午後がまだ終わっていなければ今日、終わっていれば明日の分。
+    過ぎた時間帯は電文に無いので None にする（昼の発表には今日の午前が無い）。
+    """
+    pm = next((p for p in pops if p["start"].hour == 12 and p["end"] > now), None)
+    if pm is None:
+        return None
+    day = pm["start"].date()
+    am = next((p for p in pops if p["start"].date() == day and p["start"].hour == 6), None)
+    today = now.astimezone(pm["start"].tzinfo).date()
+    return {
+        "day": "今日"
+        if day == today
+        else "明日"
+        if day == today + timedelta(days=1)
+        else f"{day.month}月{day.day}日",
+        "am": am["value"] if am and am["end"] > now else None,
+        "pm": pm["value"],
+    }
+
+
 def summarize(
     forecast: dict[str, Any] | None, warnings: dict[str, Any] | None, now: datetime
 ) -> dict:
     """画面の帯に出す形にする。今にいちばん近い天気・降水確率と、これからの最高・最低気温。"""
-    out: dict[str, Any] = {"weather": None, "pop": None, "high": None, "low": None}
+    out: dict[str, Any] = {
+        "weather": None,
+        "pop": None,
+        "pop_halves": None,
+        "high": None,
+        "low": None,
+    }
     if forecast:
 
         def first(items, pred=lambda x: True):
@@ -160,6 +189,7 @@ def summarize(
             out["weather"] = {"text": w["text"], "label": w["name"]}
         if p := first(forecast["pops"]):
             out["pop"] = {"value": p["value"], "label": p["name"]}
+        out["pop_halves"] = pop_halves(forecast["pops"], now)
         if h := first(forecast["temps"], lambda t: t["type"] == "日中の最高気温"):
             out["high"] = {"value": h["value"], "label": h["name"]}
         if lo := first(forecast["temps"], lambda t: t["type"] == "朝の最低気温"):
