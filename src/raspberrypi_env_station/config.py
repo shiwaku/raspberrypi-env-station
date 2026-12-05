@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from raspberrypi_env_station.aircraft import AIRPORT_CENTERS, SOURCES, AircraftConfig
+from raspberrypi_env_station.qzss import QzssConfig
 from raspberrypi_env_station.transit import TransitConfig
 from raspberrypi_env_station.weather import WeatherArea
 
@@ -34,9 +35,28 @@ class Office:
     latitude: float
     longitude: float
     label: str = ""  # 地図の札に添える英字（SAPPORO など）
+    title: str = ""  # 地図の札と吹き出しに出す正式な名前（札幌本社 など）。空なら name
+    address: str = ""  # 印を押したときに出す住所
     # MapLibre のズーム。512px のタイルが基準なので、地理院タイル（256px）のズームより 1 小さい
     zoom: float = 12
     weather: WeatherArea | None = None  # 天気予報と警報・注意報（気象庁）
+
+
+@dataclass(frozen=True)
+class Camera:
+    """表示板の「カメラ」のページに出す YouTube のライブ配信。"""
+
+    name: str  # 見出し（東京 など）
+    title: str  # 何が映っているか（御茶ノ水 神田駿河台 など）
+    # 配信の動画 ID か、チャンネル ID のどちらか。チャンネル ID ならそのチャンネルのいまの配信を出す
+    # （配信をやり直すと動画 ID は変わる。チャンネルに配信が 1 つだけなら、チャンネル ID が安定）
+    youtube_video: str = ""
+    youtube_channel: str = ""
+    credit: str = ""  # 配信者・権利者の表示
+
+
+MAX_CAMERAS = 2
+_YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
 @dataclass(frozen=True)
@@ -46,6 +66,7 @@ class DashboardConfig:
     host: str = "127.0.0.1"  # 共用 Wi-Fi から開けないよう Pi 自身だけで待ち受ける
     port: int = 8080
     offices: tuple[Office, ...] = ()  # 空なら設置場所（station）を 1 つだけ出す
+    cameras: tuple[Camera, ...] = ()  # 空なら「カメラ」のページを出さない
 
 
 @dataclass(frozen=True)
@@ -57,6 +78,7 @@ class Config:
     dashboard: DashboardConfig = field(default_factory=DashboardConfig)
     transit: TransitConfig = field(default_factory=TransitConfig)
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
+    qzss: QzssConfig = field(default_factory=QzssConfig)
 
 
 _KNOWN_TYPES = {"scd4x"}
@@ -86,6 +108,8 @@ def parse_office(data: dict[str, Any]) -> Office:
         latitude=lat,
         longitude=lon,
         label=str(data.get("label", "")),
+        title=str(data.get("title", "")),
+        address=str(data.get("address", "")),
         zoom=zoom,
         weather=parse_weather_area(data.get("weather")),
     )
@@ -106,16 +130,36 @@ def parse_weather_area(data: dict[str, Any] | None) -> WeatherArea | None:
 MAX_OFFICES = 2  # 画面の上半分に並べられる数
 
 
+def parse_camera(data: dict[str, Any]) -> Camera:
+    video = str(data.get("youtube_video", ""))
+    channel = str(data.get("youtube_channel", ""))
+    if bool(video) == bool(channel):
+        raise ValueError("dashboard.cameras は youtube_video・youtube_channel のどちらか 1 つ")
+    if not _YOUTUBE_ID.match(video or channel):
+        raise ValueError(f"YouTube の ID が正しくありません: {video or channel!r}")
+    return Camera(
+        name=str(data["name"]),
+        title=str(data.get("title", "")),
+        youtube_video=video,
+        youtube_channel=channel,
+        credit=str(data.get("credit", "")),
+    )
+
+
 def parse_dashboard(data: dict[str, Any] | None) -> DashboardConfig:
     if not data:
         return DashboardConfig()
     offices = tuple(parse_office(o) for o in data.get("offices", []))
     if len(offices) > MAX_OFFICES:
         raise ValueError(f"dashboard.offices は {MAX_OFFICES} つまでにしてください")
+    cameras = tuple(parse_camera(c) for c in data.get("cameras", []))
+    if len(cameras) > MAX_CAMERAS:
+        raise ValueError(f"dashboard.cameras は {MAX_CAMERAS} つまでにしてください")
     return DashboardConfig(
         host=str(data.get("host", "127.0.0.1")),
         port=int(data.get("port", 8080)),
         offices=offices,
+        cameras=cameras,
     )
 
 
@@ -136,6 +180,9 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
     railways = tuple(data.get("railways", []))
     if bad := [r for r in railways if not str(r).startswith("odpt.Railway:")]:
         raise ValueError(f"railways は odpt.Railway: で始まる ID にしてください: {bad}")
+    focus = tuple(data.get("focus_railways", []))
+    if bad := [r for r in focus if not str(r).startswith("odpt.Railway:")]:
+        raise ValueError(f"focus_railways は odpt.Railway: で始まる ID にしてください: {bad}")
     interval = float(data.get("interval_s", 300))
     if interval < 60:
         raise ValueError("transit.interval_s は 60 秒以上にしてください（ODPT に負荷をかけない）")
@@ -145,6 +192,8 @@ def parse_transit(data: dict[str, Any] | None) -> TransitConfig:
         flight_routes=tuple(routes),
         airlines=airlines,
         railways=railways,
+        focus_railways=focus,
+        focus_label=str(data.get("focus_label", "")),
         contact=str(data.get("contact", "")),
     )
 
@@ -171,6 +220,26 @@ def parse_aircraft(data: dict[str, Any] | None) -> AircraftConfig:
     return AircraftConfig(airports=airports, primary=primary, interval_s=interval)  # type: ignore[arg-type]
 
 
+def parse_qzss(data: dict[str, Any] | None) -> QzssConfig:
+    """[qzss]（みちびき災危通報）。書かなければ表示板に出さない。"""
+    if data is None:
+        return QzssConfig()
+    keywords = tuple(str(k) for k in data.get("keywords", []))
+    if not keywords:
+        raise ValueError(
+            'qzss.keywords に、拠点に関係する通報を選ぶ言葉（"東京" など）を書いてください'
+        )
+    hours = float(data.get("hours", 6))
+    if hours <= 0:
+        raise ValueError("qzss.hours は正の数にしてください")
+    return QzssConfig(
+        directory=Path(data.get("directory", "data/qzss_dcr")),
+        keywords=keywords,
+        hours=hours,
+        enabled=True,
+    )
+
+
 def parse_config(data: dict[str, Any]) -> Config:
     interval = float(data.get("interval_s", 60))
     if interval <= 0:
@@ -191,6 +260,7 @@ def parse_config(data: dict[str, Any]) -> Config:
         dashboard=parse_dashboard(data.get("dashboard")),
         transit=parse_transit(data.get("transit")),
         aircraft=parse_aircraft(data.get("aircraft")),
+        qzss=parse_qzss(data.get("qzss")),
     )
 
 

@@ -6,7 +6,7 @@
 		type GeoJSONSource
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
-	import { darkPaleStyle } from '../basemap.ts';
+	import { photoStyle } from '../basemap.ts';
 	import { phaseOf, type Aircraft } from './aircraft.ts';
 	import { COUNT_RADIUS_KM, type AirportLive } from './live.svelte.ts';
 	import { PHASE_COLOR } from './phase.ts';
@@ -96,7 +96,7 @@
 				.map(([hex, pts]) => ({
 					type: 'Feature' as const,
 					geometry: { type: 'LineString' as const, coordinates: pts.map((x) => x.p) },
-					properties: { color: colorByHex.get(hex) ?? '#8a8a84' }
+					properties: { color: colorByHex.get(hex) ?? '#8a979e' }
 				}))
 		});
 	}
@@ -114,9 +114,13 @@
 		return () => clearInterval(timer);
 	});
 
+	// 地図に出す範囲（空港の中心から半径 km）。空港と滑走路が見えるよう、数える範囲（50km）より寄せる
+	const VIEW_KM = 18;
+
 	onMount(() => {
 		const ring = circle(live.airport.center, COUNT_RADIUS_KM);
-		const bounds = ring.reduce((b, p) => b.extend(p), new LngLatBounds(ring[0], ring[0]));
+		const view = circle(live.airport.center, VIEW_KM);
+		const bounds = view.reduce((b, p) => b.extend(p), new LngLatBounds(view[0], view[0]));
 		const m = (map = new MapLibreMap({
 			container,
 			bounds,
@@ -125,7 +129,7 @@
 			attributionControl: false,
 			// 画面全体を CSS で拡大するので、その分だけ細かく描いてぼやけないようにする
 			pixelRatio: window.devicePixelRatio * scale,
-			style: darkPaleStyle()
+			style: photoStyle()
 		}));
 		m.addControl(new AttributionControl({ compact: false }), 'bottom-right');
 		// 表示板の大きさが決まってから（・変わったら）円がちょうど収まるよう合わせ直す
@@ -142,7 +146,8 @@
 				id: 'range',
 				type: 'line',
 				source: 'range',
-				paint: { 'line-color': '#8a8a84', 'line-opacity': 0.5, 'line-dasharray': [2, 2] }
+				// 空中写真の上でも見えるよう、円・滑走路は白、機体は白で縁取る
+				paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': 2, 'line-dasharray': [2, 2] }
 			});
 			m.addSource('runways', {
 				type: 'geojson',
@@ -159,14 +164,14 @@
 				id: 'runways',
 				type: 'line',
 				source: 'runways',
-				paint: { 'line-color': '#eeeeea', 'line-width': 3 }
+				paint: { 'line-color': '#ffffff', 'line-width': 3 }
 			});
 			m.addSource('trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 			m.addLayer({
 				id: 'trails',
 				type: 'line',
 				source: 'trails',
-				paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.45 }
+				paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8 }
 			});
 			m.addSource('aircraft', {
 				type: 'geojson',
@@ -183,7 +188,7 @@
 					'icon-rotation-alignment': 'map',
 					'icon-allow-overlap': true
 				},
-				paint: { 'icon-color': ['get', 'color'] }
+				paint: { 'icon-color': ['get', 'color'], 'icon-halo-color': '#ffffff', 'icon-halo-width': 2 }
 			});
 			loaded = true;
 		});
@@ -191,4 +196,4 @@
 	});
 </script>
 
-<div bind:this={container} class="h-full w-full bg-black"></div>
+<div bind:this={container} class="h-full w-full bg-ink"></div>

@@ -11,14 +11,28 @@ export interface Station {
 export interface Office {
 	name: string;
 	label: string;
+	/** 地図の札と吹き出しに出す正式な名前。空なら name */
+	title: string;
+	/** 印を押したときに出す住所 */
+	address: string;
 	latitude: number;
 	longitude: number;
 	zoom: number;
 }
 
+/** 表示板の「カメラ」のページに出す YouTube のライブ配信。動画 ID かチャンネル ID のどちらか */
+export interface Camera {
+	name: string;
+	title: string;
+	youtube_video: string;
+	youtube_channel: string;
+	credit: string;
+}
+
 export interface DashboardConfig {
 	station: Station | null;
 	offices: Office[];
+	cameras?: Camera[];
 }
 
 export interface Latest {
@@ -50,6 +64,8 @@ export interface Train {
 	railway: string;
 	name: string;
 	operator: string;
+	/** いつも上に出す路線（オフィスの最寄り駅の路線など） */
+	focus?: boolean;
 	status: string | null;
 	text: string | null;
 	cause: string | null;
@@ -66,6 +82,8 @@ export type Transit =
 			error: string | null;
 			sources: string[];
 			contact: string;
+			/** いつも上に出す路線の見出し（「御茶ノ水駅」など） */
+			focus_label?: string;
 			airports: Record<string, string>;
 			routes: [string, string][];
 	  };
@@ -74,6 +92,9 @@ export type Transit =
 export interface OfficeWeather {
 	weather: { text: string; label: string } | null;
 	pop: { value: number; label: string } | null;
+	/** 午前（6〜12 時）・午後（12〜18 時）の降水確率。過ぎた時間帯は null */
+	/** 6 時間ごとの降水確率のうち、まだ終わっていない時間帯（明日の 24 時まで）。end の 24 は翌日 0 時 */
+	pop_blocks?: { day: string; date: string; start: number; end: number; value: number }[];
 	high: { value: number; label: string } | null;
 	low: { value: number; label: string } | null;
 	forecast_time?: string | null;
@@ -98,6 +119,16 @@ export interface AircraftResponse {
 	error: string | null; // 最後に取れなかった理由。前の値は残っている
 }
 
+/** みちびき災危通報。notices は拠点に関係する最近の通報（新しい順） */
+export type Qzss =
+	| { enabled: false }
+	| {
+			enabled: true;
+			last_received: string | null;
+			count_24h: number;
+			notices: { received: string; type: string; title: string; summary: string }[];
+	  };
+
 export type AircraftIndex = { enabled: false } | { enabled: true; airports: string[] };
 
 export type Metric = 'co2_ppm' | 'temperature_c' | 'humidity_pct';
@@ -113,6 +144,7 @@ export const fetchConfig = () => getJson<DashboardConfig>('/api/config');
 export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');
+export const fetchQzss = () => getJson<Qzss>('/api/qzss');
 export const fetchAircraftIndex = () => getJson<AircraftIndex>('/api/aircraft');
 export const fetchAircraft = (code: string) =>
 	getJson<AircraftResponse>(`/api/aircraft/${encodeURIComponent(code)}`);

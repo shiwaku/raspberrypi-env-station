@@ -11,6 +11,7 @@ import json
 import logging
 import mimetypes
 import sqlite3
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -20,6 +21,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from raspberrypi_env_station.aircraft import AircraftCache
 from raspberrypi_env_station.config import Config, load_config
+from raspberrypi_env_station.qzss import qzss_body
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
 from raspberrypi_env_station.weather import WeatherCache
 
@@ -58,6 +60,8 @@ def offices(config: Config, st: dict[str, Any] | None) -> list[dict[str, Any]]:
             {
                 "name": o.name,
                 "label": o.label,
+                "title": o.title,
+                "address": o.address,
                 "latitude": o.latitude,
                 "longitude": o.longitude,
                 "zoom": o.zoom,
@@ -66,7 +70,7 @@ def offices(config: Config, st: dict[str, Any] | None) -> list[dict[str, Any]]:
         ]
     if st is None:
         return []
-    return [{**st, "label": "", "zoom": 12}]
+    return [{**st, "label": "", "title": "", "address": "", "zoom": 12}]
 
 
 def latest(conn: sqlite3.Connection | None) -> dict[str, Any]:
@@ -126,6 +130,7 @@ def transit_body(config: Config, cache: TransitCache | None) -> dict[str, Any]:
         "error": snap.error,
         "sources": sources(tc),
         "contact": tc.contact,
+        "focus_label": tc.focus_label,
         "airports": AIRPORTS,
         "routes": [list(r) for r in tc.flight_routes],
     }
@@ -177,7 +182,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             match path:
                 case "/api/config":
                     st = station(self.config, conn)
-                    body: Any = {"station": st, "offices": offices(self.config, st)}
+                    body: Any = {
+                        "station": st,
+                        "offices": offices(self.config, st),
+                        "cameras": [asdict(c) for c in self.config.dashboard.cameras],
+                    }
                 case "/api/latest":
                     body = latest(conn)
                 case "/api/transit":
@@ -186,6 +195,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = weather_body(self.config, self.weather)
                 case "/api/aircraft":
                     body = aircraft_index(self.aircraft)
+                case "/api/qzss":
+                    body = qzss_body(self.config.qzss)
                 case _ if path.startswith("/api/aircraft/"):
                     code = path.removeprefix("/api/aircraft/").upper()
                     found = self.aircraft.body(code) if self.aircraft is not None else None

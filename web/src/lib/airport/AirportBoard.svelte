@@ -1,4 +1,5 @@
 <script lang="ts">
+	import { airlineName } from './airlines.ts';
 	import AirportMap from './AirportMap.svelte';
 	import { COUNT_RADIUS_KM, type AirportLive } from './live.svelte.ts';
 	import { PHASE_TEXT } from './phase.ts';
@@ -8,12 +9,15 @@
 		lives,
 		active,
 		now,
-		scale = 1
+		scale = 1,
+		vertical = false
 	}: {
 		lives: AirportLive[];
 		active: boolean;
 		now: number;
 		scale?: number;
+		/** 空港を左右でなく上下に並べる（表示板が縦長のとき） */
+		vertical?: boolean;
 	} = $props();
 
 	/** いちばん近くで着陸に向かっている機体 */
@@ -30,55 +34,65 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
-	<div class="grid min-h-0 flex-1" style:grid-template-columns="repeat({lives.length}, 1fr)">
+	<div
+		class="grid min-h-0 flex-1"
+		style:grid-template-columns={vertical ? '1fr' : `repeat(${lives.length}, 1fr)`}
+		style:grid-template-rows={vertical ? `repeat(${lives.length}, 1fr)` : undefined}
+	>
 		{#each lives as live (live.airport.code)}
 			{@const stale = live.stale(now)}
 			<div
-				class="grid min-h-0 grid-cols-[480px_1fr] overflow-hidden border-r-[3px] border-rule last:border-r-0"
+				class="grid min-h-0 grid-cols-[480px_1fr] overflow-hidden border-rule {vertical ? 'border-b last:border-b-0' : 'border-r last:border-r-0'}"
 			>
-				<div class="relative min-h-0 border-r-[3px] border-rule">
+				<div class="relative min-h-0 border-r border-rule">
 					<AirportMap {live} {active} {scale} />
 				</div>
 				<div class="flex min-w-0 flex-col px-6 pt-2">
 					<div class="flex items-baseline gap-3">
-						<span class="text-[40px] tracking-[0.12em]">{live.airport.name}</span>
-						<span class="text-[22px] tracking-[0.1em] text-led-dim">{live.airport.code}</span>
+						<span class="text-[38px] font-bold text-brand">{live.airport.name}</span>
+						<span class="text-[22px] text-muted">{live.airport.code}</span>
 						{#if stale}
-							<span class="ml-auto text-[26px] text-led-amber">受信なし</span>
+							<span class="ml-auto text-[26px] text-warn">受信なし</span>
 						{/if}
 					</div>
 					<!-- 滑走路の使い方（直近 15 分の低空の機体から推定） -->
-					<div class="truncate text-[38px] leading-tight text-led-white">
+					<div class="truncate text-[34px] leading-tight font-medium text-fg">
 						{stale ? '—' : (live.flow.name ?? '運用を判定中')}
 					</div>
 
 					<div class="mt-2 grid grid-cols-2 gap-4">
 						{#each [{ key: 'arriving', label: '着陸へ' }, { key: 'departing', label: '離陸後' }] as const as c (c.key)}
 							<div class="flex items-baseline gap-3">
-								<span class="text-[26px] tracking-[0.1em] text-led-dim">{c.label}</span>
+								<span class="text-[26px] text-muted">{c.label}</span>
 								<span
-									class="text-[72px] leading-none tabular-nums {stale ? 'text-led-dim' : PHASE_TEXT[c.key]}"
+									class="text-[68px] leading-none font-bold tabular-nums {stale ? 'text-muted' : PHASE_TEXT[c.key]}"
 									>{stale ? '—' : live.counts[c.key]}</span
 								>
-								<span class="text-[24px] text-led-dim">機</span>
+								<span class="text-[24px] text-muted">機</span>
 							</div>
 						{/each}
 					</div>
 
 					{#if !stale && nextArrival(live)}
 						{@const r = nextArrival(live)!}
-						<div class="mt-3 flex items-baseline gap-3 text-[32px] tabular-nums">
-							<span class="shrink-0 text-[24px] tracking-[0.1em] text-led-dim">次の着陸</span>
-							<span class="truncate text-led-cyan">{r.flight ?? r.reg ?? r.hex}</span>
-							<span class="ml-auto shrink-0 text-led-dim">{r.dist.toFixed(0)}<small class="text-[22px]">km</small></span>
+						<div class="mt-2 flex items-baseline gap-3 text-[32px] tabular-nums">
+							<span class="shrink-0 text-[24px] text-muted">次の着陸</span>
+							<span class="flex min-w-0 flex-col leading-tight">
+								<span class="text-arrive">{r.flight ?? r.reg ?? r.hex}</span>
+								{#if airlineName(r.flight)}
+									<!-- 便名の先頭 3 文字から引いた会社名 -->
+									<span class="truncate text-[20px] text-fg">{airlineName(r.flight)}</span>
+								{/if}
+							</span>
+							<span class="ml-auto shrink-0 text-muted">{r.dist.toFixed(0)}<small class="text-[22px]">km</small></span>
 						</div>
 					{/if}
 				</div>
 			</div>
 		{/each}
 	</div>
-	<div class="shrink-0 truncate border-t-2 border-rule px-9 py-1 font-sans text-[18px] text-led-dim">
+	<div class="shrink-0 truncate border-t border-rule px-8 py-1.5 text-[16px] text-muted">
 		航空機：{sources} の ADS-B 受信データ（adsb.lol は ODbL）　滑走路：© OpenStreetMap
-		contributors　{updated} 時点　円は半径{COUNT_RADIUS_KM}km。着陸・離陸と運用は推定で、公式の情報ではありません
+		contributors　{updated} 時点　地図は空港のまわり約 18km、機数は半径{COUNT_RADIUS_KM}km の中。着陸・離陸と運用は推定で、公式の情報ではありません
 	</div>
 </div>

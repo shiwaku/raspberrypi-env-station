@@ -175,7 +175,7 @@ importers:
 
   .:
     dependencies:
-      '@fontsource/dotgothic16':
+      '@fontsource/noto-sans-jp':
         specifier: ^5.3.1
         version: 5.3.1
       maplibre-gl:
@@ -224,8 +224,8 @@ packages:
   '@emnapi/wasi-threads@2.2.0':
     resolution: {integrity: sha512-JP7OYH38Q7+pyTAe14raZHLQIK7BDKbdwji+Xi3pcd/6QkJYQH3SX4wu6EplGrGJWRepoNzedfm0G3B9Z4e9Rw==}
 
-  '@fontsource/dotgothic16@5.3.1':
-    resolution: {integrity: sha512-alvxJchrFDFohce0s8YfHsFiRm2zUM+FrwEeWtLyc14WIl3heSG1/8BPD7Sm001YuVPL1bU14UmM5P2KO5/gnQ==}
+  '@fontsource/noto-sans-jp@5.3.1':
+    resolution: {integrity: sha512-9NNBB/M9PextLYVXGSfIaLZsPnrt5UDw8g2B6T0M775H2yb/oekApSjuS1XKOP7FPcMMEnTavR5rJGDM66qKtA==}
 
   '@jridgewell/gen-mapping@0.3.13':
     resolution: {integrity: sha512-2kkt/7niJ6MgEPxF0bYdQ6etZaA+fQvDcLKckhy1yIQOzaoKjBBjSj63/aLVjYE3qhRt5dvM+uUyfCg6UKCBbA==}
@@ -1025,7 +1025,7 @@ snapshots:
       tslib: 2.9.1
     optional: true
 
-  '@fontsource/dotgothic16@5.3.1': {}
+  '@fontsource/noto-sans-jp@5.3.1': {}
 
   '@jridgewell/gen-mapping@0.3.13':
     dependencies:

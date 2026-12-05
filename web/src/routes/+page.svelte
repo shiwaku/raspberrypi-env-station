@@ -2,21 +2,25 @@
 	import { onMount } from 'svelte';
 	import { isAirportCode, AIRPORTS } from '#lib/airport/airports.ts';
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
+	import CameraBoard from '#lib/CameraBoard.svelte';
 	import { AirportLive } from '#lib/airport/live.svelte.ts';
 	import {
 		fetchAircraftIndex,
 		fetchConfig,
 		fetchLatest,
+		fetchQzss,
 		fetchSeries,
 		fetchTransit,
 		fetchWeather,
 		type DashboardConfig,
 		type Latest,
 		type Point,
+		type Qzss,
 		type Transit,
 		type WeatherResponse
 	} from '#lib/api.ts';
 	import {
+		CO2_LIMIT,
 		CO2_STATUS,
 		co2Level,
 		HUMIDITY_RANGE,
@@ -24,9 +28,9 @@
 		LEVEL_TEXT,
 		TEMP_RANGE
 	} from '#lib/co2.ts';
-	import DotChart from '#lib/DotChart.svelte';
+	import LineChart from '#lib/LineChart.svelte';
 	import { buildNotices } from '#lib/notices.ts';
-	import OfficeMap from '#lib/OfficeMap.svelte';
+	import OfficesMap from '#lib/OfficesMap.svelte';
 	import Ticker from '#lib/Ticker.svelte';
 	import { transitNotices } from '#lib/transit.ts';
 	import TransitBoard from '#lib/TransitBoard.svelte';
@@ -37,21 +41,27 @@
 	const STALE_MS = 5 * 60_000; // これより古い値しか無ければ「受信なし」と出す
 	const TRANSIT_INTERVAL_MS = 60_000; // サーバー側が ODPT から 5 分ごとに取り直す
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
+	const MANUAL_HOLD_MS = 60_000; // ページの名前を押して切り替えたら、これだけ止めてから自動に戻る
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
+	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
-	// 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する
-	const W = 1920;
-	const H = 1080;
+	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
+	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
+	const BASE_W = 1920;
+	const BASE_H = 1080;
 
 	let config = $state<DashboardConfig | null>(null);
 	let latest = $state<Latest | null>(null);
 	let co2Series = $state<Point[]>([]);
 	let now = $state(Date.now());
-	let innerWidth = $state(W);
-	let innerHeight = $state(H);
-	let scale = $derived(Math.min(innerWidth / W, innerHeight / H));
+	let innerWidth = $state(BASE_W);
+	let innerHeight = $state(BASE_H);
+	let scale = $derived(Math.min(innerWidth / BASE_W, innerHeight / BASE_H));
+	let W = $derived(innerWidth / scale);
+	let H = $derived(innerHeight / scale);
 	let error = $state<string | null>(null);
 	let transit = $state<Transit>({ enabled: false });
+	let qzss = $state<Qzss>({ enabled: false });
 	let weather = $state<WeatherResponse>({ offices: {}, fetched_at: null, error: null });
 	// 空港のまわりの機体。設定のある空港だけ。ページが隠れていても取り続ける
 	let airports = $state<AirportLive[]>([]);
@@ -64,13 +74,50 @@
 	let temp = $derived(stale ? null : (latest?.temperature_c ?? null));
 	let humidity = $derived(stale ? null : (latest?.humidity_pct ?? null));
 	// 表示板のページ：室内環境と、設定があれば運行状況
-	type Page = 'env' | 'transit' | 'airport';
+	type Page = 'env' | 'transit' | 'airport' | 'camera';
 	let pages = $derived<Page[]>([
 		'env',
 		...(transit.enabled ? (['transit'] as const) : []),
-		...(airports.length ? (['airport'] as const) : [])
+		...(airports.length ? (['airport'] as const) : []),
+		...(config?.cameras?.length ? (['camera'] as const) : [])
 	]);
 	let page = $derived(pages[pageIndex % pages.length]!);
+	// ページごとの見出し・説明・右上の名前
+	let PAGE_TITLE = $derived<Record<Page, { title: string; note: string; tab: string }>>({
+		env: {
+			title: `${config?.station?.name ?? ''}${config?.station?.name ? 'の' : ''}室内の空気`,
+			note: 'センサーで測った CO₂・室温・湿度',
+			tab: '室内'
+		},
+		transit: {
+			title: '飛行機と地下鉄の運行状況',
+			note: 'これから出る便と、地下鉄の遅れ',
+			tab: '運行'
+		},
+		airport: {
+			title: '空港のまわりを飛ぶ飛行機',
+			note: 'いま飛んでいる機体の位置',
+			tab: '空港'
+		},
+		camera: {
+			title: 'オフィスのまわりのライブカメラ',
+			note: 'いまの街のようす（YouTube のライブ配信）',
+			tab: 'カメラ'
+		}
+	});
+	// ページは自動で切り替える。名前を押したらそのページにして、しばらく止める
+	let pageTimer: ReturnType<typeof setTimeout> | undefined;
+	function schedulePage(ms: number) {
+		clearTimeout(pageTimer);
+		pageTimer = setTimeout(() => {
+			pageIndex += 1;
+			schedulePage(PAGE_MS);
+		}, ms);
+	}
+	function showPage(p: Page) {
+		pageIndex = pages.indexOf(p);
+		schedulePage(MANUAL_HOLD_MS);
+	}
 	$effect(() => {
 		const i = pages.indexOf(startPage as Page);
 		if (i > 0) {
@@ -78,7 +125,16 @@
 			startPage = null;
 		}
 	});
+	const hm = (iso: string) =>
+		new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 	let notices = $derived([
+		// みちびき災危通報（拠点に関係するもの）を先頭に赤で
+		...(qzss.enabled
+			? qzss.notices.map((n) => ({
+					text: `みちびき災危通報（${hm(n.received)} 受信）：${n.title}　${n.summary}`,
+					tone: 'red' as const
+				}))
+			: []),
 		...weatherNotices(weather.offices),
 		...buildNotices(latest, stale, error),
 		...(transit.enabled
@@ -89,6 +145,14 @@
 	async function refreshWeather() {
 		try {
 			weather = await fetchWeather();
+		} catch (e) {
+			error = String(e);
+		}
+	}
+
+	async function refreshQzss() {
+		try {
+			qzss = await fetchQzss();
 		} catch (e) {
 			error = String(e);
 		}
@@ -137,17 +201,22 @@
 		refreshLatest();
 		refreshSeries();
 		refreshTransit();
+		refreshQzss();
 		refreshWeather();
 		const timers = [
 			setInterval(refreshWeather, WEATHER_INTERVAL_MS),
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
+			setInterval(refreshQzss, QZSS_INTERVAL_MS),
 			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
-			setInterval(() => (pageIndex += 1), PAGE_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
-		return () => timers.forEach(clearInterval);
+		schedulePage(PAGE_MS);
+		return () => {
+			timers.forEach(clearInterval);
+			clearTimeout(pageTimer);
+		};
 	});
 
 	const fmt = (v: number | null, digits: number) =>
@@ -158,7 +227,7 @@
 	let date = $derived.by(() => {
 		const d = new Date(now);
 		const wd = d.toLocaleDateString('ja-JP', { weekday: 'short' });
-		return `${d.getMonth() + 1}月${d.getDate()}日(${wd})`;
+		return `${d.getFullYear()}年${d.getMonth() + 1}月${d.getDate()}日(${wd})`;
 	});
 
 	// 行ごとの表示（値・単位・状態・色）
@@ -168,8 +237,9 @@
 			value: co2 == null ? '—' : String(Math.round(co2)),
 			unit: 'ppm',
 			status: co2 == null ? '受信なし' : CO2_STATUS[co2Level(co2)],
-			valueClass: co2 == null ? 'text-led-dim' : LEVEL_TEXT[co2Level(co2)],
-			statusClass: co2 == null ? 'text-led-dim' : LEVEL_TEXT[co2Level(co2)],
+			valueClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
+			statusClass: co2 == null ? 'text-muted' : LEVEL_TEXT[co2Level(co2)],
+			standard: `${CO2_LIMIT.toLocaleString()} ppm 未満`,
 			big: true
 		},
 		{
@@ -177,9 +247,10 @@
 			value: fmt(temp, 1),
 			unit: '℃',
 			status: temp == null ? '—' : inRange(temp, TEMP_RANGE) ? '基準内' : '基準外',
-			valueClass: temp == null ? 'text-led-dim' : 'text-led-white',
+			valueClass: temp == null ? 'text-muted' : 'text-fg',
 			statusClass:
-				temp == null ? 'text-led-dim' : inRange(temp, TEMP_RANGE) ? 'text-led-green' : 'text-led-amber',
+				temp == null ? 'text-muted' : inRange(temp, TEMP_RANGE) ? 'text-ok' : 'text-warn',
+			standard: `${TEMP_RANGE[0]}〜${TEMP_RANGE[1]} ℃`,
 			big: false
 		},
 		{
@@ -187,63 +258,103 @@
 			value: fmt(humidity, 0),
 			unit: '%',
 			status: humidity == null ? '—' : inRange(humidity, HUMIDITY_RANGE) ? '基準内' : '基準外',
-			valueClass: humidity == null ? 'text-led-dim' : 'text-led-white',
+			valueClass: humidity == null ? 'text-muted' : 'text-fg',
 			statusClass:
 				humidity == null
-					? 'text-led-dim'
+					? 'text-muted'
 					: inRange(humidity, HUMIDITY_RANGE)
-						? 'text-led-green'
-						: 'text-led-amber',
+						? 'text-ok'
+						: 'text-warn',
+			standard: `${HUMIDITY_RANGE[0]}〜${HUMIDITY_RANGE[1]} %`,
 			big: false
 		}
 	]);
 
-	const GRID = 'grid grid-cols-[170px_1fr_110px_330px] items-center px-9';
+	// ?layout=side：地図を左半分に、表示板を右半分に出す（見比べ用）
+	const side = new URLSearchParams(location.search).get('layout') === 'side';
+	const GRID = side
+		? 'grid grid-cols-[110px_1fr_70px_250px_220px] items-center px-6'
+		: 'grid grid-cols-[150px_1fr_100px_270px_220px] items-center px-9';
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
 
 <main
-	class="relative origin-top-left overflow-hidden bg-black"
+	class="relative origin-top-left overflow-hidden bg-ink"
 	style:width="{W}px"
 	style:height="{H}px"
 	style:transform="scale({scale})"
 >
-	<!-- 上半分：拠点の地図（2 つまで横に並べる） -->
-	<section class="absolute inset-x-0 top-0 grid h-[500px] gap-1.5 bg-black"
-		style:grid-template-columns="repeat({Math.max(config?.offices.length ?? 1, 1)}, 1fr)">
-		{#each config?.offices ?? [] as office (office.name)}
-			<OfficeMap {office} {scale} weather={weather.offices[office.name] ?? null} />
-		{/each}
+	{#snippet clock()}
+		<div class="flex flex-col items-end">
+			<div class="flex items-baseline gap-4">
+				<span class="text-[30px] font-medium text-fg">{date}</span>
+				<time class="text-[64px] leading-none font-bold tabular-nums text-brand">{time}</time>
+			</div>
+			{#if qzss.enabled}
+				<!-- みちびき災危通報を受けているか（最後に受けた時刻と、24 時間の件数） -->
+				<span class="mt-1 text-[17px] text-muted"
+					>みちびき災危通報　{qzss.last_received
+						? `最後の受信 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
+						: '24時間 受信なし'}</span
+				>
+			{/if}
+		</div>
+	{/snippet}
+
+	<!-- 上（?layout=side のときは左）：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
+	<section
+		class="card absolute top-4 left-4 {side ? 'bottom-4 w-[calc(50%-24px)]' : 'right-4 bottom-[500px]'}"
+	>
+		{#if config}
+			<OfficesMap offices={config.offices} {scale} weather={weather.offices} stack={side} />
+		{/if}
+		{#if !side}
+			<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->
+			<div
+				class="pointer-events-none absolute top-4 right-4 rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
+			>
+				{@render clock()}
+			</div>
+		{/if}
 	</section>
 
-	<!-- 下半分：発車標風の表示板 -->
+	{#if side}
+		<!-- 左右に分けるときは、日付と時刻を右の上に出す -->
+		<section
+			class="card absolute top-4 right-4 left-[calc(50%+8px)] flex h-[104px] items-center justify-end px-8"
+		>
+			{@render clock()}
+		</section>
+	{/if}
+
+	<!-- 下（?layout=side のときは右）：ページを切り替える表示板 -->
 	<section
-		class="led-grain absolute inset-x-0 bottom-0 flex h-[580px] flex-col border-t-[6px] border-[#1d1d1d] bg-ink"
+		class="card absolute right-4 bottom-4 flex flex-col {side ? 'top-[136px] left-[calc(50%+8px)]' : 'left-4 h-[468px]'}"
 	>
-		<header class="flex items-center justify-between border-b-[3px] border-rule bg-plate px-9 py-3.5">
-			<h1 class="m-0 text-[40px] font-normal tracking-[0.12em]">
-				{#if page === 'env'}
-					{config?.station?.name ?? ''}{config?.station?.name ? '　' : ''}室内環境<small
-						class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">INDOOR</small
-					>
-				{:else if page === 'transit'}
-					運行状況<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">TRANSIT</small>
-				{:else}
-					空港周辺<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">AIRPORTS</small>
-				{/if}
+		<header class="flex items-center justify-between border-b border-rule px-8 py-2">
+			<!-- 見出しと、何を出しているかの説明 -->
+			<h1 class="m-0 flex items-baseline gap-5 font-bold whitespace-nowrap text-brand {side ? 'text-[32px]' : 'text-[38px]'}">
+				{PAGE_TITLE[page].title}{#if !side}<small class="text-[22px] font-normal text-muted"
+						>{PAGE_TITLE[page].note}</small
+					>{/if}
 			</h1>
-			<div class="flex items-baseline gap-[22px]">
+			<div class="flex items-center gap-6">
 				{#if pages.length > 1}
-					<!-- いまどのページか（発車標の「1/2」のような印） -->
-					<span class="flex gap-2 self-center" aria-hidden="true">
+					<!-- ページの一覧。いま出しているページに色を付ける。押すとそのページに切り替わる -->
+					<span class="flex gap-1 rounded-full bg-head p-1" role="group" aria-label="ページ">
 						{#each pages as p (p)}
-							<span class="size-3.5 {p === page ? 'bg-led-amber' : 'bg-off'}"></span>
+							<button
+								type="button"
+								class="cursor-pointer rounded-full px-6 py-1.5 text-[24px] font-medium whitespace-nowrap {p === page
+									? 'bg-brand text-white'
+									: 'text-muted hover:bg-plate'}"
+								aria-pressed={p === page}
+								onclick={() => showPage(p)}>{PAGE_TITLE[p].tab}</button
+							>
 						{/each}
 					</span>
 				{/if}
-				<span class="text-[32px] text-led-dim">{date}</span>
-				<time class="text-[64px] leading-none tracking-[0.04em] text-led-amber">{time}</time>
 			</div>
 		</header>
 
@@ -256,59 +367,64 @@
 				airports={transit.airports}
 				sources={transit.sources}
 				contact={transit.contact}
+				focusLabel={transit.focus_label ?? ''}
+				vertical={side}
 				error={transit.error}
 			/>
+		{:else if page === 'camera' && config?.cameras?.length}
+			<CameraBoard cameras={config.cameras} active={page === 'camera'} vertical={side} />
 		{:else if page === 'env'}
-		<div class="grid min-h-0 flex-1 grid-cols-[1fr_820px]">
-			<div class="flex flex-col border-r-[3px] border-rule">
-				<div class="{GRID} bg-[#1b1b1b] py-2.5 text-[24px] tracking-[0.2em] text-[#c8c8c2]">
+		<div class="grid min-h-0 flex-1 {side ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-cols-[1fr_820px]'}">
+			<div class="flex flex-col border-rule {side ? 'border-b' : 'border-r'}">
+				<div class="{GRID} bg-head py-1.5 text-[22px] font-medium text-muted">
 					<span>項目</span><span class="text-right">現在</span><span></span><span class="pl-9"
 						>状態</span
-					>
+					><span>基準<small class="ml-1 text-[16px]">（建築物衛生法）</small></span>
 				</div>
 				{#each rows as row, i (row.key)}
 					<div
-						class="{GRID} {row.big ? 'h-[140px]' : 'h-20'} {i < rows.length - 1
-							? 'border-b-[3px] border-rule'
+						class="{GRID} {row.big ? 'h-[118px]' : 'h-[68px]'} {i < rows.length - 1
+							? 'border-b border-rule'
 							: ''}"
 					>
-						<span class="{row.big ? 'text-[48px]' : 'text-[36px]'} tracking-[0.16em]">{row.key}</span>
+						<span class="{row.big ? 'text-[44px]' : 'text-[34px]'} font-medium">{row.key}</span>
 						<span
-							class="text-right leading-none tabular-nums {row.big
-								? 'text-[124px]'
-								: 'text-[60px]'} {row.valueClass}">{row.value}</span
+							class="text-right leading-none font-bold tabular-nums {row.big
+								? 'text-[100px]'
+								: 'text-[56px]'} {row.valueClass}">{row.value}</span
 						>
 						<span
-							class="self-end pl-3.5 text-led-dim {row.big
+							class="self-end pl-3.5 text-muted {row.big
 								? 'pb-[22px] text-[40px]'
 								: 'pb-2.5 text-[30px]'}">{row.unit}</span
 						>
 						<span
-							class="pl-9 tracking-[0.14em] {row.big ? 'text-[56px]' : 'text-[46px]'} {row.statusClass}"
+							class="pl-9 font-bold {row.big ? 'text-[52px]' : 'text-[40px]'} {row.statusClass}"
 							>{row.status}</span
 						>
+						<span class="text-[28px] font-medium text-muted tabular-nums">{row.standard}</span>
 					</div>
 				{/each}
 			</div>
 
-			<div class="flex flex-col px-9 pt-[22px] pb-[18px]">
-				<div class="mb-3 flex justify-between text-[26px] tracking-[0.14em] text-[#c8c8c2]">
-					<span>CO₂　過去24時間</span>
+			<div class="flex min-h-0 flex-col px-9 pt-[22px] pb-[18px]">
+				<div class="mb-3 flex justify-between text-[24px] font-medium text-muted">
+					<span>CO₂　過去24時間（ppm）</span>
 					<span
-						><span class="text-led-green">■</span>〜1000 <span class="text-led-amber">■</span
-						>1000〜 <span class="text-led-red">■</span>1500〜</span
+						><span class="text-ok">■</span>〜800 <span class="text-warn">■</span
+						>800〜1000 <span class="text-bad">■</span>1000〜</span
 					>
 				</div>
 				<div class="min-h-0 flex-1">
-					<DotChart points={co2Series} />
+					<LineChart points={co2Series} />
 				</div>
 			</div>
 		</div>
 		{/if}
 		{#if airports.length}
 			<!-- 地図を作り直さないよう、隠れているあいだも置いたままにする -->
-			<div class="absolute inset-0 flex flex-col bg-ink" class:invisible={page !== 'airport'}>
-				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} />
+			<div class="absolute inset-0 flex flex-col bg-plate" class:invisible={page !== 'airport'}>
+				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} vertical={side} />
 			</div>
 		{/if}
 		</div>

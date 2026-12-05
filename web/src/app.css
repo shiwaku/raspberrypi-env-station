@@ -1,61 +1,111 @@
 @import 'tailwindcss';
-/* 発車標の LED のような日本語ドット書体（OFL）。ビルドに同梱するので、ネットがなくても出る */
-@import '@fontsource/dotgothic16/400.css';
+/* 日本語のゴシック体（OFL）。Pi には入っていないので、ビルドに同梱する（ネットがなくても出る） */
+@import '@fontsource/noto-sans-jp/400.css';
+@import '@fontsource/noto-sans-jp/500.css';
+@import '@fontsource/noto-sans-jp/700.css';
 
-/* 駅・空港の発車標のような、黒地に LED の色で光る表示板 */
+/* MIERUNE のサイトに合わせた、明るい地に青緑（#005773）の表示板 */
 @theme {
-	--font-dot: 'DotGothic16', 'Noto Sans CJK JP', monospace;
-	--color-ink: #050505; /* 表示板の地 */
-	--color-plate: #0d0d0d; /* 見出しの帯 */
-	--color-rule: #2a2a2a; /* 行の区切り */
-	--color-off: #1a1a1a; /* 消えている LED */
-	--color-led-white: #eeeeea;
-	--color-led-dim: #8a8a84;
-	--color-led-amber: #ffa21a;
-	--color-led-green: #46e07a;
-	--color-led-red: #ff4a3d;
-	--color-led-cyan: #3fc8ff; /* 着陸に向かう機体 */
+	--font-sans: 'Noto Sans JP', sans-serif;
+	--color-brand: #005773; /* MIERUNE の青緑。見出し・時刻・いまのページ */
+	--color-brand-soft: #e3eff3; /* 青緑のごく薄い地 */
+	--color-ink: #eef2f4; /* 画面の地 */
+	--color-plate: #ffffff; /* カードの地 */
+	--color-head: #f3f6f7; /* 表の見出しの行 */
+	--color-rule: #dbe3e7; /* 行・カードの区切り */
+	--color-off: #e2e8eb; /* グラフの値がない点 */
+	--color-fg: #1d2b33; /* 文字 */
+	--color-muted: #66767e; /* 薄い文字 */
+	--color-warn: #d47500; /* 注意（要換気・遅延・注意報） */
+	--color-ok: #16884a; /* 良好・平常 */
+	--color-bad: #d0342c; /* 危険（要換気・欠航・警報） */
+	--color-arrive: #0a78bd; /* 着陸に向かう機体 */
 }
 
 html,
 body {
 	height: 100%;
 	margin: 0;
-	background: #000;
-	color: var(--color-led-white);
-	font-family: var(--font-dot);
+	background: var(--color-ink);
+	color: var(--color-fg);
+	font-family: var(--font-sans);
 	overflow: hidden; /* 大型モニターに出しっぱなしにするのでスクロールさせない */
 	cursor: none;
 }
 
-/* 拠点の印。橙の LED の四角が、ゆっくり明滅する */
-.office-marker {
-	width: 22px;
-	height: 22px;
-	background: var(--color-led-amber);
-	box-shadow:
-		0 0 0 6px rgb(255 162 26 / 0.25),
-		0 0 0 22px rgb(255 162 26 / 0.1),
-		0 0 24px 4px rgb(255 162 26 / 0.6);
-	animation: office-glow 2.4s ease-in-out infinite;
-}
-@keyframes office-glow {
-	50% {
-		box-shadow:
-			0 0 0 6px rgb(255 162 26 / 0.15),
-			0 0 0 30px rgb(255 162 26 / 0.04),
-			0 0 16px 2px rgb(255 162 26 / 0.4);
-	}
+/* 白いカード */
+.card {
+	background: var(--color-plate);
+	border: 1px solid var(--color-rule);
+	border-radius: 16px;
+	box-shadow: 0 2px 8px rgb(0 40 60 / 0.06);
+	overflow: hidden;
 }
 
-/* 表示板の LED の粒の質感 */
-.led-grain::after {
-	content: '';
-	position: absolute;
-	inset: 0;
-	pointer-events: none;
-	background: radial-gradient(circle at 50% 50%, transparent 55%, rgb(0 0 0 / 0.45) 60%) 0 0 / 4px
-		4px;
+/* 地図の上の拠点：ピンと名前の札。押すとその拠点に寄る */
+.office-pin {
+	cursor: pointer;
+}
+.office-pin-label {
+	display: flex;
+	box-sizing: border-box;
+	width: max-content; /* 文字の幅に合わせる（地図の端や拡大・縮小で縮まないように） */
+	max-width: none;
+	align-items: baseline;
+	gap: 10px;
+	padding: 4px 16px;
+	border: 0;
+	border-radius: 10px;
+	background: rgb(255 255 255 / 0.95);
+	box-shadow: 0 2px 8px rgb(0 40 60 / 0.25);
+	color: var(--color-brand);
+	font: inherit;
+	font-size: 34px;
+	font-weight: 700;
+	white-space: nowrap;
+}
+.office-pin-label small {
+	font-size: 18px;
+	font-weight: 500;
+	letter-spacing: 0.08em;
+	color: var(--color-muted);
+}
+
+/* 印を押したときの、拠点の名前と住所の吹き出し */
+.office-popup .maplibregl-popup-content {
+	padding: 14px 22px;
+	border-radius: 12px;
+	background: #fff;
+	box-shadow: 0 4px 16px rgb(0 40 60 / 0.25);
+	color: var(--color-fg);
+	font-family: var(--font-sans);
+}
+.office-popup .maplibregl-popup-content > div {
+	display: flex;
+	flex-direction: column;
+	gap: 4px;
+}
+.office-popup .maplibregl-popup-content b {
+	font-size: 30px;
+	line-height: 1.25;
+	font-weight: 700;
+	color: var(--color-brand);
+}
+.office-popup .maplibregl-popup-content span {
+	font-size: 22px;
+	line-height: 1.35;
+	white-space: nowrap;
+}
+
+/* 拡大・縮小のボタン（左上）。大きめにする */
+.maplibregl-ctrl-top-left .maplibregl-ctrl-group {
+	margin: 16px 0 0 16px !important;
+	border-radius: 10px;
+	box-shadow: 0 2px 8px rgb(0 40 60 / 0.2);
+}
+.maplibregl-ctrl-top-left .maplibregl-ctrl-group button {
+	width: 44px;
+	height: 44px;
 }
 
 /* お知らせを右から左へ流す（--ticker-s 秒で 1 周） */
@@ -71,23 +121,24 @@ body {
 }
 
 @media (prefers-reduced-motion: reduce) {
-	.office-marker,
 	.ticker-track {
 		animation: none;
-	}
-	.ticker-track {
 		padding-left: 0;
 	}
 }
 
-/* 地図の出典（右上）。暗い地図に合わせる */
-.maplibregl-ctrl-top-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
-	margin: 12px 12px 0 0 !important;
+/* 地図の出典 */
+.maplibregl-ctrl.maplibregl-ctrl-attrib {
 	padding: 2px 8px;
-	background: rgb(0 0 0 / 0.6);
-	font-family: 'Noto Sans CJK JP', sans-serif;
-	font-size: 16px;
-	color: #bbb;
+	background: rgb(255 255 255 / 0.85);
+	font-family: var(--font-sans);
+	font-size: 15px;
+	color: #44535b;
+}
+/* 拠点の地図では右下（天気の帯の上）に出す */
+.offices-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
+	margin: 0 12px var(--strip-pad, 112px) 0 !important;
+	border-radius: 6px;
 }
 .maplibregl-ctrl-attrib a {
 	color: inherit;

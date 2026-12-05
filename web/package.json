@@ -35,7 +35,7 @@
     "vite": "^8.3.8"
   },
   "dependencies": {
-    "@fontsource/dotgothic16": "^5.3.1",
+    "@fontsource/noto-sans-jp": "^5.3.1",
     "maplibre-gl": "^6.18.0"
   }
 }

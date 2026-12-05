@@ -56,14 +56,19 @@ class TransitConfig:
     flight_routes: tuple[tuple[str, str], ...] = ()  # (出発空港, 到着空港) の IATA コード
     airlines: tuple[str, ...] = ("JAL", "ANA")
     railways: tuple[str, ...] = ()  # odpt.Railway:TokyoMetro.Marunouchi など
+    # いつも上に出す路線（オフィスの最寄り駅の路線など）と、その見出し（「御茶ノ水駅」など）。
+    # ここに書いた路線は railways に無くても取る
+    focus_railways: tuple[str, ...] = ()
+    focus_label: str = ""
     contact: str = ""  # 画面に出す問い合わせ先（ODPT 基本ライセンス第 10 条 3 項）
 
     @property
     def usable_railways(self) -> tuple[str, ...]:
         """取れる路線。トークンがなければ、公開 API の事業者（都営）の路線だけ"""
+        wanted = tuple(dict.fromkeys(self.focus_railways + self.railways))  # 上に出す路線が先
         if self.odpt_token:
-            return self.railways
-        return tuple(r for r in self.railways if railway_operator(r) in PUBLIC_OPERATORS)
+            return wanted
+        return tuple(r for r in wanted if railway_operator(r) in PUBLIC_OPERATORS)
 
     @property
     def enabled(self) -> bool:
@@ -181,7 +186,9 @@ def fetch_trains(client: OdptClient, config: TransitConfig, titles: dict[str, st
         by_railway = {i.get("odpt:railway"): i for i in items}
         for railway in wanted:
             if railway_operator(railway) == operator and railway in by_railway:
-                out.append(normalize_train(by_railway[railway], titles))
+                train = normalize_train(by_railway[railway], titles)
+                train["focus"] = railway in config.focus_railways
+                out.append(train)
     out.sort(key=lambda t: wanted.index(t["railway"]))
     return out
 
