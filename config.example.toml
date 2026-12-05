@@ -37,8 +37,8 @@ name = "東京"
 label = "TOKYO"
 title = "東京オフィス"
 address = "東京都千代田区神田小川町3丁目28-5 axle御茶ノ水 2F"
-latitude = 35.692995   # 東京オフィス（神田小川町3丁目28-5）
-longitude = 139.768066
+latitude = 35.696132   # 東京オフィス（神田小川町3丁目28-5）
+longitude = 139.763277
 [dashboard.offices.weather]
 office = "130000"   # 府県予報区（東京都）
 area = "130010"     # 天気・降水確率の区域（東京地方）
