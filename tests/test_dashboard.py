@@ -203,3 +203,30 @@ def test_parse_cameras():
 def test_parse_cameras_rejects_bad(camera):
     with pytest.raises(ValueError):
         parse_config({"dashboard": {"cameras": [camera]}})
+
+
+def test_parse_cameras_limits():
+    def cams(*names: str) -> dict:
+        return {
+            "dashboard": {
+                "cameras": [{"name": n, "youtube_video": f"v{i}"} for i, n in enumerate(names)]
+            }
+        }
+
+    # 拠点ごとに 6 つまで切り替えられる
+    assert len(parse_config(cams(*["東京"] * 6, *["札幌"] * 6)).dashboard.cameras) == 12
+    with pytest.raises(ValueError):
+        parse_config(cams(*["東京"] * 7))  # 1 つの枠に多すぎる
+    with pytest.raises(ValueError):
+        parse_config(cams("東京", "札幌", "大阪"))  # 枠は 2 つまで
+    with pytest.raises(ValueError):
+        parse_config(
+            {
+                "dashboard": {
+                    "cameras": [  # 同じ配信を 2 回
+                        {"name": "東京", "youtube_video": "abc"},
+                        {"name": "東京", "youtube_video": "abc"},
+                    ]
+                }
+            }
+        )

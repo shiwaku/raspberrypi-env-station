@@ -344,7 +344,7 @@
 	>
 		<header class="flex items-center justify-between gap-4 border-b border-rule py-2 {side ? 'px-6' : 'px-8'}">
 			<!-- 見出しと、何を出しているかの説明 -->
-			<h1 class="m-0 flex items-baseline gap-5 font-bold whitespace-nowrap text-brand {side ? 'text-[32px]' : 'text-[38px]'}">
+			<h1 class="m-0 flex items-baseline gap-5 font-bold whitespace-nowrap text-brand {side ? 'text-[28px]' : 'text-[38px]'}">
 				{PAGE_TITLE[page].title}{#if !side}<small class="text-[22px] font-normal text-muted"
 						>{PAGE_TITLE[page].note}</small
 					>{/if}

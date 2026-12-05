@@ -55,7 +55,8 @@ class Camera:
     credit: str = ""  # 配信者・権利者の表示
 
 
-MAX_CAMERAS = 2
+MAX_CAMERA_PLACES = 2  # カメラの枠（name ごと）の数
+MAX_CAMERAS_PER_PLACE = 6  # 1 つの枠で切り替えられるカメラの数
 _YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
 
 
@@ -153,8 +154,16 @@ def parse_dashboard(data: dict[str, Any] | None) -> DashboardConfig:
     if len(offices) > MAX_OFFICES:
         raise ValueError(f"dashboard.offices は {MAX_OFFICES} つまでにしてください")
     cameras = tuple(parse_camera(c) for c in data.get("cameras", []))
-    if len(cameras) > MAX_CAMERAS:
-        raise ValueError(f"dashboard.cameras は {MAX_CAMERAS} つまでにしてください")
+    places = [c.name for c in cameras]
+    if len(set(places)) > MAX_CAMERA_PLACES:
+        raise ValueError(f"dashboard.cameras の name は {MAX_CAMERA_PLACES} 種類までにしてください")
+    if any(places.count(n) > MAX_CAMERAS_PER_PLACE for n in places):
+        raise ValueError(
+            f"dashboard.cameras は name ごとに {MAX_CAMERAS_PER_PLACE} つまでにしてください"
+        )
+    ids = [c.youtube_video or c.youtube_channel for c in cameras]
+    if len(set(ids)) != len(ids):
+        raise ValueError("dashboard.cameras に同じ配信が 2 回書かれています")
     return DashboardConfig(
         host=str(data.get("host", "127.0.0.1")),
         port=int(data.get("port", 8080)),
