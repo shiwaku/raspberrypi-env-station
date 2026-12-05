@@ -185,6 +185,8 @@
 		map.addControl(new AttributionControl({ compact: false }), 'bottom-right'); // 右上は日付と時刻
 		map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
+		// 拠点の名前の札は、カメラの印より上に出す（札が隠れないよう、カメラの印のあとで地図に置く）
+		const labelMarkers: Marker[] = [];
 		for (const o of offices) {
 			// 拠点の名前の札はピンの右に出す
 			const label = document.createElement('button');
@@ -220,12 +222,15 @@
 			label.addEventListener('click', fly);
 			labels.push(label);
 			// 札の上の端をピンの頭の高さにそろえ、住所を出すときは下へ広げる
-			new Marker({ element: label, anchor: 'top-left', offset: [24, -74] })
-				.setLngLat([o.longitude, o.latitude])
-				.addTo(map);
+			labelMarkers.push(
+				new Marker({ element: label, anchor: 'top-left', offset: [24, -74] }).setLngLat([
+					o.longitude,
+					o.latitude
+				])
+			);
 		}
 
-		// カメラの印。拠点のピンより上に出す（押せるように）
+		// カメラの印。拠点のピンより上、拠点の札より下に出す
 		const pins: typeof cameraPins = [];
 		for (const c of cameras) {
 			if (c.latitude == null || c.longitude == null) continue;
@@ -248,6 +253,7 @@
 			pins.push({ camera: c, el });
 			new Marker({ element: el }).setLngLat([c.longitude, c.latitude]).addTo(map);
 		}
+		for (const m of labelMarkers) m.addTo(map);
 		const showCameras = () =>
 			container.classList.toggle('cameras-hidden', map.getZoom() < CAMERA_MIN_ZOOM);
 		cameraPins = pins;
