@@ -1,5 +1,6 @@
 <script lang="ts">
 	import type { OfficeWeather } from './api.ts';
+	import WeatherIcon from './WeatherIcon.svelte';
 	import { shortPeriod, warningText } from './weather.ts';
 
 	/** 拠点 1 つぶんの気象の帯：拠点名・天気・最高／最低・降水確率・警報注意報（気象庁防災情報 XML） */
@@ -16,18 +17,23 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_256px_160px_212px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_290px_150px_204px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
 		<!-- 出典と発表時刻 -->
 		<span class="text-[13px] whitespace-nowrap text-muted">気象庁 {hhmm(weather.forecast_time)}</span>
 	</div>
-	<div class="flex min-w-0 flex-col gap-0.5 overflow-hidden border-r border-rule px-4 py-2">
-		<span class="truncate text-[20px] text-muted"
-			>天気{weather.weather ? `・${weather.weather.label}` : ''}</span
-		>
-		<span class="truncate text-[32px] leading-tight font-bold">{weather.weather?.text ?? '—'}</span>
+	<div class="flex min-w-0 items-center gap-2.5 overflow-hidden border-r border-rule px-3 py-2">
+		{#if weather.weather}
+			<WeatherIcon text={weather.weather.text} night={weather.weather.label.includes('夜')} />
+		{/if}
+		<div class="flex min-w-0 flex-col gap-0.5">
+			<span class="truncate text-[20px] text-muted"
+				>天気{weather.weather ? `・${weather.weather.label}` : ''}</span
+			>
+			<span class="truncate text-[30px] leading-tight font-bold">{weather.weather?.text ?? '—'}</span>
+		</div>
 	</div>
 	<div class="flex flex-col gap-0.5 border-r border-rule px-4 py-2">
 		<span class="truncate text-[20px] text-muted">最高／最低</span>
