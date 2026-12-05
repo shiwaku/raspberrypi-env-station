@@ -48,6 +48,9 @@ body {
 }
 .office-pin-label {
 	display: flex;
+	box-sizing: border-box;
+	width: max-content; /* 文字の幅に合わせる（地図の端や拡大・縮小で縮まないように） */
+	max-width: none;
 	align-items: baseline;
 	gap: 10px;
 	padding: 4px 16px;

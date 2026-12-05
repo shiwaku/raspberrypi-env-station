@@ -17,7 +17,7 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_290px_150px_204px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_268px_172px_204px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
