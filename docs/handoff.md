@@ -1,34 +1,54 @@
-# 引き継ぎ（2026-12-05）
+# 引き継ぎ（2026-12-05 夜）
 
 ## 終わっていること
 
-- Pi（Raspberry Pi 4、Raspberry Pi OS Trixie、ホスト名 `envstation`、ユーザー `raspi-en`）のセットアップを焼き直して完了。家の Wi-Fi に接続済み
-- 配線：Pi → MAX-M10S（SparkFun 18037、I2C 0x42）→ SCD40（0x62）を Qwiic でつないでいる。アンテナ（Quectel YG0035AA）は窓ぎわ
-- みちびきの災危通報を実機で受信済み：2026-11-30 20:31:35、PRN184、海上風警報。
-  gnss-relay を動かしたうえで、次のコマンドを手で実行した（systemd ではまだ動かしていない）
-
-  ```sh
-  .venv/bin/python qzss_dcr.py --tcp localhost:2101 --configure-m10 --ubx-port I2C
-  ```
-
-- PR #35（空港のまわりの飛行機）と PR #42（MCP サーバー env-mcp）はマージ済み
+- Pi（Raspberry Pi 4、Raspberry Pi OS Trixie、ホスト名 `envstation`、ユーザー `raspi-en`）は家の Wi-Fi で動いている
+  - `envstation.local` が引けないことがあるので、そのときは IP で入る
+- 配線：Pi → MAX-M10S（I2C 0x42）→ SCD40（0x62）を Qwiic でつないでいる。アンテナは窓ぎわ
+- systemd のユーザーサービスで次の 4 つが自動で動いている
+  - `env-station`：計測
+  - `env-dashboard`：表示板の配信と、気象庁・ODPT・ADS-B からの取得
+  - `gnss-relay`：MAX-M10S の I2C と TCP の中継
+  - `qzss-dcr`：災危通報の受信
+- みちびきの災危通報は 2026-11-30 に初めて受信し、いまも受け続けている。表示板の右上に最後の通報の時刻と件数を出している
+- 表示板（README の「ダッシュボード」）にあるもの
+  - 拠点の地図と気象庁の重ね合わせ（雨雲・積雪深・降雪量）
+  - 拠点ごとの天気の帯
+  - 室内の CO₂・室温・湿度と 24 時間の折れ線グラフ
+  - 東京メトロ（御茶ノ水駅の路線を優先）と、新千歳⇔羽田の便
+  - 空港のまわりの飛行機
+  - ライブカメラ（東京 6・札幌 5 を切り替え）
+  - お知らせ
+  - ページの自動切り替えと固定
+  - `?layout=side`
+- Pi にはまだモニターをつないでいない。表示は作業用 PC から SSH のポート転送（localhost:8080）で見ている
+- 紹介動画（約 4 分）を作った。作業用 PC の `C:\Users\yshiw\Videos\env-dashboard\` にある（リポジトリには入れていない）
 
 ## 次にやること
 
-1. Pi の IP アドレスを利用者に聞く（`hostname -I`）。焼き直し後の Pi に Claude 用の公開鍵（作業用 PC の `~/.ssh/envstation_claude.pub`）が入っているかはまだ確かめていない。入っていなければ入れ方を案内する
-2. モバイルモニターを借りてきている。Pi 4 の映像出力は micro HDMI。モニターの電源は Pi と分ける
-3. Pi で表示板（env-dashboard）を動かす
-   - `config.toml` に `[[dashboard.offices]]`（天気つき）、`[transit]`（ODPT のトークン）、`[aircraft]` を `config.example.toml` から写す
-   - `web/` をビルドする
-   - `deploy/install.sh --with-gnss` で systemd と全画面表示を設定する（#10・#11）
-   - 気象庁・ODPT・ADS-B からの取得はパソコンでは確かめた。Pi ではまだ。取得のコードは env-dashboard の中にあり、Pi 用に書き直すところはない
+1. PR #46（カメラの切り替え）をマージしたら、Pi を `main` に戻す（いまは `feat/camera-switch` のブランチで動いている）
+
+   ```sh
+   git checkout main && git pull --ff-only
+   cd web && pnpm build
+   systemctl --user restart env-dashboard
+   ```
+
+2. 表示板に GNSS の受信のようす（捕捉している衛星の数、GPS・GLONASS・みちびきなどの内訳、位置）を出す（依頼を受けた。未着手）
+3. 大型モニターにつないで、全画面表示（キオスク）で見た目を確かめる（#10）
 4. コワーキングに持っていく前に、Pi のログインパスワードと鍵のパスフレーズを変える
+5. issue に残っている問題を片づける（ライブカメラの動画 ID、表示板の自動読み直し、利用条件の確認など）
+
+## Pi だけにあるもの（リポジトリに入らない）
+
+- `config.toml`：拠点の緯度経度、ODPT のトークン、カメラ 11 台など
+  - 書き換えるたびに `config.toml.bak-日付` で控えを残している
+- `data/`：計測値（SQLite）と災危通報の記録（JSONL）
 
 ## まだ決まっていないこと
 
 - #6 に受信の結果をコメントして閉じるか（利用者の返事待ち）
-- 東京オフィスの正確な位置
-- ライブカメラ
+- MIERUNE の地図（グレー）とロゴを出すか（いったん保留）
 
 ## 利用者とのやりとりで気をつけること
 
