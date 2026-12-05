@@ -72,11 +72,11 @@
 				<div class="text-[28px] leading-[1.3] font-bold text-brand">東京の地下鉄の運行</div>
 				{#if focusRows.length}
 					<!-- 最寄り駅の路線：いつも出す -->
-					<div class="mt-1 bg-head px-2 py-0.5 text-[20px] font-medium text-brand">
+					<div class="mt-0.5 bg-head px-2 text-[18px] font-medium text-brand">
 						{focusLabel || '近くの駅'}の路線
 					</div>
 					{#each focusRows as row (row.name)}
-						<div class="flex h-10 shrink-0 items-center justify-between border-b border-rule px-2 text-[32px] font-medium">
+						<div class="flex h-[38px] shrink-0 items-center justify-between border-b border-rule px-2 text-[30px] font-medium">
 							<span class="truncate">{row.name}</span>
 							<span class="shrink-0 pl-4 {TONE[row.tone]}">{row.status}</span>
 						</div>
@@ -86,7 +86,7 @@
 					<!-- ほかの路線：2 列で小さく -->
 					<div class="mt-1 grid grid-cols-2 gap-x-4">
 						{#each otherRows as row (row.name)}
-							<div class="flex h-[34px] items-center justify-between border-b border-rule px-2 text-[22px]">
+							<div class="flex h-[30px] items-center justify-between border-b border-rule px-2 text-[21px]">
 								<span class="truncate">{row.name}</span>
 								<span class="shrink-0 pl-2 {TONE[row.tone]}">{row.tone === 'green' ? row.status : short(row.status)}</span>
 							</div>
