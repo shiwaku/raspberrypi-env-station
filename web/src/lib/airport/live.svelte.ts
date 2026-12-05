@@ -9,6 +9,7 @@ import {
 	type RunwayUse
 } from './aircraft.ts';
 import type { Airport } from './airports.ts';
+import { initialFlowTrack, stepFlow, type FlowTrack } from './notices.ts';
 
 /** 数える範囲（km）。地図にも同じ半径の円を描く */
 export const COUNT_RADIUS_KM = 50;
@@ -54,6 +55,10 @@ export class AirportLive {
 	readonly trails = new Map<string, { t: number; p: [number, number] }[]>();
 	/** 機体ごとの、最後に推定した滑走路の使い方。作り直して代入するので raw でよい */
 	private runwayUses = $state.raw(new Map<string, { use: RunwayUse; at: number }>());
+	/** 一度は問い合わせを終えたか */
+	polled = $state(false);
+	/** 運用の推定の移り変わり。切り替わったらお知らせに流す */
+	flowTrack = $state.raw<FlowTrack>(initialFlowTrack);
 
 	constructor(airport: Airport, intervalS = DEFAULT_INTERVAL_S) {
 		this.airport = airport;
@@ -96,14 +101,22 @@ export class AirportLive {
 	}
 
 	async poll(): Promise<void> {
-		let next: AircraftResponse;
+		let next: AircraftResponse | null = null;
 		try {
 			next = await fetchAircraft(this.airport.code);
 			this.error = null;
 		} catch (e) {
 			this.error = e instanceof Error ? e.message : String(e);
-			return;
 		}
+		if (next) this.update(next);
+		// 値が変わらなくても時間は進むので、運用の推定は毎回見る
+		const now = Date.now();
+		this.flowTrack = stepFlow(this.flowTrack, this.stale(now) ? null : this.flow.name, now);
+		this.polled = true;
+	}
+
+	/** env-dashboard から届いた値で、航跡と滑走路の使い方を足す */
+	private update(next: AircraftResponse): void {
 		// env-dashboard の値が変わっていなければ、航跡も推定も足さない
 		if (next.fetchedAt !== null && next.fetchedAt === this.data?.fetchedAt) return;
 		const now = Date.now();

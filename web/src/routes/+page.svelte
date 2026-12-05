@@ -4,6 +4,7 @@
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
 	import CameraBoard from '#lib/CameraBoard.svelte';
 	import { AirportLive, DEFAULT_INTERVAL_S, pollMs } from '#lib/airport/live.svelte.ts';
+	import { airportNotices } from '#lib/airport/notices.ts';
 	import {
 		fetchAircraftIndex,
 		fetchConfig,
@@ -148,7 +149,16 @@
 		...buildNotices(latest, stale, error),
 		...(transit.enabled
 			? transitNotices(transit.flights, transit.trains, transit.airports, transit.routes)
-			: [])
+			: []),
+		...airportNotices(
+			airports.map((a) => ({
+				name: a.airport.name,
+				polled: a.polled,
+				stale: a.stale(now),
+				flow: a.flowTrack
+			})),
+			now
+		)
 	]);
 
 	async function refreshWeather() {
