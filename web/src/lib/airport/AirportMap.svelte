@@ -6,7 +6,7 @@
 		type GeoJSONSource
 	} from 'maplibre-gl';
 	import { onMount } from 'svelte';
-	import { paleStyle } from '../basemap.ts';
+	import { photoStyle } from '../basemap.ts';
 	import { phaseOf, type Aircraft } from './aircraft.ts';
 	import { COUNT_RADIUS_KM, type AirportLive } from './live.svelte.ts';
 	import { PHASE_COLOR } from './phase.ts';
@@ -125,7 +125,7 @@
 			attributionControl: false,
 			// 画面全体を CSS で拡大するので、その分だけ細かく描いてぼやけないようにする
 			pixelRatio: window.devicePixelRatio * scale,
-			style: paleStyle()
+			style: photoStyle()
 		}));
 		m.addControl(new AttributionControl({ compact: false }), 'bottom-right');
 		// 表示板の大きさが決まってから（・変わったら）円がちょうど収まるよう合わせ直す
@@ -142,7 +142,8 @@
 				id: 'range',
 				type: 'line',
 				source: 'range',
-				paint: { 'line-color': '#005773', 'line-opacity': 0.6, 'line-dasharray': [2, 2] }
+				// 空中写真の上でも見えるよう、円・滑走路は白、機体は白で縁取る
+				paint: { 'line-color': '#ffffff', 'line-opacity': 0.8, 'line-width': 2, 'line-dasharray': [2, 2] }
 			});
 			m.addSource('runways', {
 				type: 'geojson',
@@ -159,14 +160,14 @@
 				id: 'runways',
 				type: 'line',
 				source: 'runways',
-				paint: { 'line-color': '#1d2b33', 'line-width': 3 }
+				paint: { 'line-color': '#ffffff', 'line-width': 3 }
 			});
 			m.addSource('trails', { type: 'geojson', data: { type: 'FeatureCollection', features: [] } });
 			m.addLayer({
 				id: 'trails',
 				type: 'line',
 				source: 'trails',
-				paint: { 'line-color': ['get', 'color'], 'line-width': 2, 'line-opacity': 0.45 }
+				paint: { 'line-color': ['get', 'color'], 'line-width': 3, 'line-opacity': 0.8 }
 			});
 			m.addSource('aircraft', {
 				type: 'geojson',
@@ -183,7 +184,7 @@
 					'icon-rotation-alignment': 'map',
 					'icon-allow-overlap': true
 				},
-				paint: { 'icon-color': ['get', 'color'] }
+				paint: { 'icon-color': ['get', 'color'], 'icon-halo-color': '#ffffff', 'icon-halo-width': 2 }
 			});
 			loaded = true;
 		});
