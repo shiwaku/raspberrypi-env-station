@@ -109,6 +109,16 @@ export interface AircraftResponse {
 	error: string | null; // 最後に取れなかった理由。前の値は残っている
 }
 
+/** みちびき災危通報。notices は拠点に関係する最近の通報（新しい順） */
+export type Qzss =
+	| { enabled: false }
+	| {
+			enabled: true;
+			last_received: string | null;
+			count_24h: number;
+			notices: { received: string; type: string; title: string; summary: string }[];
+	  };
+
 export type AircraftIndex = { enabled: false } | { enabled: true; airports: string[] };
 
 export type Metric = 'co2_ppm' | 'temperature_c' | 'humidity_pct';
@@ -124,6 +134,7 @@ export const fetchConfig = () => getJson<DashboardConfig>('/api/config');
 export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');
+export const fetchQzss = () => getJson<Qzss>('/api/qzss');
 export const fetchAircraftIndex = () => getJson<AircraftIndex>('/api/aircraft');
 export const fetchAircraft = (code: string) =>
 	getJson<AircraftResponse>(`/api/aircraft/${encodeURIComponent(code)}`);

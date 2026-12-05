@@ -246,7 +246,10 @@ def test_focus_railways_come_first_and_are_marked():
         {
             "odpt_token": "x",
             "railways": ["odpt.Railway:TokyoMetro.Ginza", "odpt.Railway:TokyoMetro.Chiyoda"],
-            "focus_railways": ["odpt.Railway:TokyoMetro.Chiyoda", "odpt.Railway:TokyoMetro.Marunouchi"],
+            "focus_railways": [
+                "odpt.Railway:TokyoMetro.Chiyoda",
+                "odpt.Railway:TokyoMetro.Marunouchi",
+            ],
             "focus_label": "御茶ノ水駅",
         }
     )

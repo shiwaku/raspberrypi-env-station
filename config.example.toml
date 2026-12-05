@@ -86,6 +86,13 @@ primary = "adsb.lol"       # 先に使う取得元（adsb.lol か adsb.fi）
 # adsb.lol の 1 日 500 回は約 2 時間で尽き、残りは adsb.fi（非商用に限る）から取る
 interval_s = 30
 
+# みちびき災危通報（qzss_dcr が data/qzss_dcr/ に書く通報）。書かなければ表示板に出さない
+# 日本中の通報が届くので、本文に keywords のどれかがあるものだけをお知らせに赤く流す
+# 海上警報は出さない。南海トラフ地震に関連する情報は keywords に関係なく出す
+[qzss]
+keywords = ["東京", "北海道", "石狩", "札幌"]
+hours = 6  # 受信からこれだけのあいだお知らせに出す
+
 # 秋月 AE-SCD40-BO（CO2・温度・湿度）
 [[sensors]]
 type = "scd4x"

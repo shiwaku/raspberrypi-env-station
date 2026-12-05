@@ -7,12 +7,14 @@
 		fetchAircraftIndex,
 		fetchConfig,
 		fetchLatest,
+		fetchQzss,
 		fetchSeries,
 		fetchTransit,
 		fetchWeather,
 		type DashboardConfig,
 		type Latest,
 		type Point,
+		type Qzss,
 		type Transit,
 		type WeatherResponse
 	} from '#lib/api.ts';
@@ -40,6 +42,7 @@
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
 	const MANUAL_HOLD_MS = 60_000; // ページの名前を押して切り替えたら、これだけ止めてから自動に戻る
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
+	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
 	// 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する
 	const W = 1920;
@@ -54,6 +57,7 @@
 	let scale = $derived(Math.min(innerWidth / W, innerHeight / H));
 	let error = $state<string | null>(null);
 	let transit = $state<Transit>({ enabled: false });
+	let qzss = $state<Qzss>({ enabled: false });
 	let weather = $state<WeatherResponse>({ offices: {}, fetched_at: null, error: null });
 	// 空港のまわりの機体。設定のある空港だけ。ページが隠れていても取り続ける
 	let airports = $state<AirportLive[]>([]);
@@ -111,7 +115,16 @@
 			startPage = null;
 		}
 	});
+	const hm = (iso: string) =>
+		new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' });
 	let notices = $derived([
+		// みちびき災危通報（拠点に関係するもの）を先頭に赤で
+		...(qzss.enabled
+			? qzss.notices.map((n) => ({
+					text: `みちびき災危通報（${hm(n.received)} 受信）：${n.title}　${n.summary}`,
+					tone: 'red' as const
+				}))
+			: []),
 		...weatherNotices(weather.offices),
 		...buildNotices(latest, stale, error),
 		...(transit.enabled
@@ -122,6 +135,14 @@
 	async function refreshWeather() {
 		try {
 			weather = await fetchWeather();
+		} catch (e) {
+			error = String(e);
+		}
+	}
+
+	async function refreshQzss() {
+		try {
+			qzss = await fetchQzss();
 		} catch (e) {
 			error = String(e);
 		}
@@ -170,12 +191,14 @@
 		refreshLatest();
 		refreshSeries();
 		refreshTransit();
+		refreshQzss();
 		refreshWeather();
 		const timers = [
 			setInterval(refreshWeather, WEATHER_INTERVAL_MS),
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
+			setInterval(refreshQzss, QZSS_INTERVAL_MS),
 			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
@@ -255,10 +278,20 @@
 		{/if}
 		<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->
 		<div
-			class="pointer-events-none absolute top-4 right-4 flex items-baseline gap-4 rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
+			class="pointer-events-none absolute top-4 right-4 flex flex-col items-end rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
 		>
-			<span class="text-[30px] font-medium text-fg">{date}</span>
-			<time class="text-[64px] leading-none font-bold tabular-nums text-brand">{time}</time>
+			<div class="flex items-baseline gap-4">
+				<span class="text-[30px] font-medium text-fg">{date}</span>
+				<time class="text-[64px] leading-none font-bold tabular-nums text-brand">{time}</time>
+			</div>
+			{#if qzss.enabled}
+				<!-- みちびき災危通報を受けているか（最後に受けた時刻と、24 時間の件数） -->
+				<span class="mt-1 text-[17px] text-muted"
+					>みちびき災危通報　{qzss.last_received
+						? `最後の受信 ${hm(qzss.last_received)}（24時間で ${qzss.count_24h} 件）`
+						: '24時間 受信なし'}</span
+				>
+			{/if}
 		</div>
 	</section>
 

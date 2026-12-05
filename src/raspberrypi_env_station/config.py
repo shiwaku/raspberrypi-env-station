@@ -7,6 +7,7 @@ from pathlib import Path
 from typing import Any
 
 from raspberrypi_env_station.aircraft import AIRPORT_CENTERS, SOURCES, AircraftConfig
+from raspberrypi_env_station.qzss import QzssConfig
 from raspberrypi_env_station.transit import TransitConfig
 from raspberrypi_env_station.weather import WeatherArea
 
@@ -59,6 +60,7 @@ class Config:
     dashboard: DashboardConfig = field(default_factory=DashboardConfig)
     transit: TransitConfig = field(default_factory=TransitConfig)
     aircraft: AircraftConfig = field(default_factory=AircraftConfig)
+    qzss: QzssConfig = field(default_factory=QzssConfig)
 
 
 _KNOWN_TYPES = {"scd4x"}
@@ -180,6 +182,26 @@ def parse_aircraft(data: dict[str, Any] | None) -> AircraftConfig:
     return AircraftConfig(airports=airports, primary=primary, interval_s=interval)  # type: ignore[arg-type]
 
 
+def parse_qzss(data: dict[str, Any] | None) -> QzssConfig:
+    """[qzss]（みちびき災危通報）。書かなければ表示板に出さない。"""
+    if data is None:
+        return QzssConfig()
+    keywords = tuple(str(k) for k in data.get("keywords", []))
+    if not keywords:
+        raise ValueError(
+            'qzss.keywords に、拠点に関係する通報を選ぶ言葉（"東京" など）を書いてください'
+        )
+    hours = float(data.get("hours", 6))
+    if hours <= 0:
+        raise ValueError("qzss.hours は正の数にしてください")
+    return QzssConfig(
+        directory=Path(data.get("directory", "data/qzss_dcr")),
+        keywords=keywords,
+        hours=hours,
+        enabled=True,
+    )
+
+
 def parse_config(data: dict[str, Any]) -> Config:
     interval = float(data.get("interval_s", 60))
     if interval <= 0:
@@ -200,6 +222,7 @@ def parse_config(data: dict[str, Any]) -> Config:
         dashboard=parse_dashboard(data.get("dashboard")),
         transit=parse_transit(data.get("transit")),
         aircraft=parse_aircraft(data.get("aircraft")),
+        qzss=parse_qzss(data.get("qzss")),
     )
 
 
