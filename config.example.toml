@@ -7,8 +7,8 @@ interval_s = 60  # 計測間隔（秒）。SCD40 は 5 秒ごとに値が更新�
 # name はダッシュボードの表示板の見出しになる（「札幌オフィス　室内環境」）
 [station]
 name = "札幌オフィス"
-latitude = 43.0618
-longitude = 141.3545
+latitude = 43.0589   # 札幌本社（大通西8丁目1-8）
+longitude = 141.3452
 
 # 大型モニター用ダッシュボード（uv run env-dashboard）
 [dashboard]
@@ -20,8 +20,8 @@ port = 8080
 [[dashboard.offices]]
 name = "札幌"
 label = "SAPPORO"
-latitude = 43.0618
-longitude = 141.3545
+latitude = 43.0589   # 札幌本社（大通西8丁目1-8）
+longitude = 141.3452
 # 地図の下に出す天気予報と警報・注意報（気象庁防災情報 XML）。書かなければ帯を出さない
 # コードの調べ方は README の「気象」を参照
 [dashboard.offices.weather]
@@ -33,8 +33,8 @@ city = "0110000"    # 警報・注意報の市町村（札幌市）
 [[dashboard.offices]]
 name = "東京"
 label = "TOKYO"
-latitude = 35.6996   # 仮（御茶ノ水駅）。東京オフィスの位置に直す
-longitude = 139.7650
+latitude = 35.6957   # 東京オフィス（神田小川町3丁目28-5）
+longitude = 139.7632
 [dashboard.offices.weather]
 office = "130000"   # 府県予報区（東京都）
 area = "130010"     # 天気・降水確率の区域（東京地方）
