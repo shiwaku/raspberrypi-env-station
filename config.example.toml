@@ -46,12 +46,13 @@ station = "44132"   # 気温の地点（東京）
 city = "1310100"    # 警報・注意報の市町村（千代田区）
 
 # 表示板の「カメラ」のページに出す YouTube のライブ配信（2 つまで）。書かなければページを出さない
-# youtube_channel（そのチャンネルのいまの配信）か youtube_video（配信の動画 ID）のどちらかを書く
+# youtube_video（配信の動画 ID）か youtube_channel（そのチャンネルのいまの配信）のどちらかを書く
+# youtube_channel は YouTube 側で再生できないことがあるので、ふつうは youtube_video を使う
 # 動画 ID は配信をやり直すと変わるので、映らなくなったら YouTube で今の ID を調べて書き直す
 [[dashboard.cameras]]
 name = "東京"
 title = "御茶ノ水（神田駿河台）"
-youtube_channel = "UCEoWbLkE7SZ46OSxYzGv_FQ"
+youtube_video = "kIvBtNJdh3c"  # チャンネル UCEoWbLkE7SZ46OSxYzGv_FQ の配信
 credit = "東京御茶ノ水ライブ"
 
 [[dashboard.cameras]]
