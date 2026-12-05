@@ -36,10 +36,10 @@
 		offices.flatMap((o) => (weather[o.name] ? [{ name: o.name, weather: weather[o.name]! }] : []))
 	);
 
-	// 最初は空中写真。?basemap=std・?basemap=pale でその地図から始める（表示の確認用）
+	// 最初は淡色地図。?basemap=photo・?basemap=std でその地図から始める（表示の確認用）
 	const startBasemap = new URLSearchParams(location.search).get('basemap');
 	let basemap = $state<BasemapId>(
-		BASEMAPS.find((b) => b.id === startBasemap)?.id ?? 'photo'
+		BASEMAPS.find((b) => b.id === startBasemap)?.id ?? 'pale'
 	);
 	let container: HTMLDivElement;
 	let mapRef: MapLibreMap | undefined;

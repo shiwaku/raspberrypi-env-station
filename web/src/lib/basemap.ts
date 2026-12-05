@@ -14,9 +14,9 @@ const GSI_OPTIMAL_ATTRIBUTION =
 
 /** 拠点の地図で切り替えられる背景地図 */
 export const BASEMAPS = [
-	{ id: 'photo', name: '空中写真' },
+	{ id: 'pale', name: '淡色地図' },
 	{ id: 'std', name: '標準地図' },
-	{ id: 'pale', name: '淡色地図' }
+	{ id: 'photo', name: '空中写真' }
 ] as const;
 export type BasemapId = (typeof BASEMAPS)[number]['id'];
 
