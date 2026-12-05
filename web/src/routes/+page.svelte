@@ -6,12 +6,14 @@
 	import { AirportLive } from '#lib/airport/live.svelte.ts';
 	import {
 		fetchAircraftIndex,
+		fetchCameras,
 		fetchConfig,
 		fetchLatest,
 		fetchQzss,
 		fetchSeries,
 		fetchTransit,
 		fetchWeather,
+		type CameraStatus,
 		type DashboardConfig,
 		type Latest,
 		type Point,
@@ -44,6 +46,7 @@
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
+	const CAMERA_INTERVAL_MS = 3 * 60_000; // サーバー側がカメラの配信を 10 分ごとに見る
 	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
 	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
 	const BASE_W = 1920;
@@ -62,6 +65,8 @@
 	let transit = $state<Transit>({ enabled: false });
 	let qzss = $state<Qzss>({ enabled: false });
 	let weather = $state<WeatherResponse>({ offices: {}, fetched_at: null, error: null });
+	// カメラの配信がいま映っているか。配信をやり直して変わった動画 ID もここから取る
+	let cameraStatus = $state<Record<string, CameraStatus>>({});
 	// 空港のまわりの機体。設定のある空港だけ。ページが隠れていても取り続ける
 	let airports = $state<AirportLive[]>([]);
 	// ?page=transit・?page=airport でそのページから始める（表示の確認用）
@@ -193,6 +198,14 @@
 		}
 	}
 
+	async function refreshCameras() {
+		try {
+			cameraStatus = await fetchCameras();
+		} catch (e) {
+			error = String(e);
+		}
+	}
+
 	function refreshAircraft() {
 		for (const a of airports) a.poll();
 	}
@@ -213,6 +226,7 @@
 		refreshTransit();
 		refreshQzss();
 		refreshWeather();
+		refreshCameras();
 		const timers = [
 			setInterval(refreshWeather, WEATHER_INTERVAL_MS),
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
@@ -220,6 +234,7 @@
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
 			setInterval(refreshQzss, QZSS_INTERVAL_MS),
 			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
+			setInterval(refreshCameras, CAMERA_INTERVAL_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
 		schedulePage(PAGE_MS);
@@ -399,7 +414,12 @@
 				error={transit.error}
 			/>
 		{:else if page === 'camera' && config?.cameras?.length}
-			<CameraBoard cameras={config.cameras} active={page === 'camera'} vertical={side} />
+			<CameraBoard
+				cameras={config.cameras}
+				status={cameraStatus}
+				active={page === 'camera'}
+				vertical={side}
+			/>
 		{:else if page === 'env'}
 		<div class="grid min-h-0 flex-1 {side ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-cols-[1fr_820px]'}">
 			<div class="flex flex-col border-rule {side ? 'border-b' : 'border-r'}">

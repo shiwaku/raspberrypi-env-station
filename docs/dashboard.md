@@ -9,7 +9,7 @@
 画像は 2026-12-05 の表示。どれも実際のデータ。
 
 画面は SvelteKit と MapLibre GL JS（TypeScript）で作り、`web/` で静的ファイルにビルドする。
-Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/latest`・`/api/series`・`/api/weather`・`/api/transit`・`/api/aircraft`・`/api/qzss`）を `127.0.0.1:8080` で配信する。
+Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/latest`・`/api/series`・`/api/weather`・`/api/transit`・`/api/aircraft`・`/api/qzss`・`/api/cameras`）を `127.0.0.1:8080` で配信する。
 見た目は MIERUNE のサイトに合わせ、明るい地に白いカードを並べ、見出しと時刻を MIERUNE の青緑（#005773）にしている。文字は [Noto Sans JP](https://fonts.google.com/noto/specimen/Noto+Sans+JP)（OFL、`@fontsource/noto-sans-jp`）で、Pi には入っていないのでビルドに同梱する（ネットがなくても出る）。
 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する（縦横の比が違うウィンドウでは、そのぶん画面を広げて埋める）。3〜5m 離れても読める大きさにしている。
 
@@ -44,8 +44,15 @@ Python の `env-dashboard` がそのファイルと API（`/api/config`・`/api/
 
 - 同じ `name`（「東京」「札幌」など）のカメラは 1 つの枠にまとまり、枠の中の地名のボタンで切り替える。枠は 2 つ、1 つの枠に 6 つまで。選んだカメラはブラウザを開き直しても残る
 - 動画は Pi に重いので、カメラのページを出しているあいだ、枠ごとに選んだ 1 本だけ読みこむ。音は出さない
-- `youtube_video`（配信の動画 ID）か `youtube_channel`（そのチャンネルのいまの配信）のどちらかを書く。`youtube_channel` は YouTube 側で再生できないことがあるので、ふつうは `youtube_video` を使う
-- 動画 ID は配信をやり直すと変わる。映らなくなったら YouTube で今の ID を調べて書き直し、`systemctl --user restart env-dashboard` してから画面で F5 を押す
+- `youtube_video`（配信の動画 ID）と `youtube_channel`（配信しているチャンネルの ID、`UC` で始まる）を書く。少なくともどちらか 1 つあればよいが、両方書くのがおすすめ
+  - チャンネル ID は、配信のページのソースの `"channelId":"UC…"` で調べる
+- 動画 ID は配信をやり直すと変わる。そのままだと YouTube の「再生できません」が出つづけるので、`env-dashboard` が 10 分ごとに配信のページを見て、次のようにする
+  1. いまの動画 ID が配信中で、埋め込みで再生できれば、そのまま
+  2. 配信が終わっていて `youtube_channel` があれば、そのチャンネルのいまの配信（`https://www.youtube.com/channel/UC…/live`）を調べる。題名が合えば、その動画 ID に切り替える（設定ファイルは書きかえない。再起動すると設定の ID から調べ直す）
+  3. どれも配信中でなければ、画面のカメラの枠に「配信停止中」と出し、切り替えのボタンを薄くする。配信が始まれば、次に調べたときに自動で映る
+- ニュースのチャンネルは同時にいくつも配信するので、ちがう配信に切り替えないよう、題名が合うときだけ切り替える。合うのは、題名に `match`（無ければ `title`）を含むときか、前に映していた配信と同じ題名のとき。`title` が題名に入っていなければ、題名に含まれる言葉を `match` に書く（大通のカメラは「創世スクエア」）
+- 画面は 3 分ごとに `/api/cameras` を見て、新しい動画 ID と配信停止中かを取る（F5 を押さなくてよい）
+- YouTube には一般的なブラウザーの User-Agent と、同意画面を出さないための Cookie だけを送る。調べられなかったとき（ネットにつながらないなど）は前の結果のまま
 - 枠の下に配信元（`credit`）を出す
 - `latitude`・`longitude`（カメラのおおよその位置）を書くと、拠点の地図に青緑の小さな丸い印（ビデオカメラの絵）を出す。拠点の赤いピンと見分けられる。全体の位置では拠点に重なるので出さず、拠点に寄ったとき（ズーム 9 以上）だけ出す
   - 印を押すと、表示板がカメラのページで止まり、そのカメラに切り替わる

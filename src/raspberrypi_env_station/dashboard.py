@@ -20,6 +20,7 @@ from typing import Any
 from urllib.parse import parse_qs, urlsplit
 
 from raspberrypi_env_station.aircraft import AircraftCache
+from raspberrypi_env_station.cameras import CameraCache
 from raspberrypi_env_station.config import Config, load_config
 from raspberrypi_env_station.qzss import qzss_body
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
@@ -168,6 +169,7 @@ class DashboardHandler(BaseHTTPRequestHandler):
     transit: TransitCache | None = None
     weather: WeatherCache | None = None
     aircraft: AircraftCache | None = None
+    cameras: CameraCache | None = None
 
     def do_GET(self) -> None:
         url = urlsplit(self.path)
@@ -195,6 +197,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = weather_body(self.config, self.weather)
                 case "/api/aircraft":
                     body = aircraft_index(self.aircraft)
+                case "/api/cameras":
+                    body = self.cameras.body() if self.cameras is not None else {"cameras": {}}
                 case "/api/qzss":
                     body = qzss_body(self.config.qzss)
                 case _ if path.startswith("/api/aircraft/"):
@@ -261,6 +265,7 @@ def make_server(
     transit: TransitCache | None = None,
     weather: WeatherCache | None = None,
     aircraft: AircraftCache | None = None,
+    cameras: CameraCache | None = None,
 ) -> ThreadingHTTPServer:
     attrs = {
         "config": config,
@@ -268,6 +273,7 @@ def make_server(
         "transit": transit,
         "weather": weather,
         "aircraft": aircraft,
+        "cameras": cameras,
     }
     handler = type("Handler", (DashboardHandler,), attrs)
     return ThreadingHTTPServer((host, port), handler)
@@ -300,7 +306,11 @@ def main() -> None:
     if config.aircraft.enabled:
         aircraft = AircraftCache(config.aircraft)
         aircraft.start()  # interval_s ごとに ADS-B を取り直す
-    server = make_server(config, args.web_dir, host, port, transit, weather, aircraft)
+    cameras = None
+    if config.dashboard.cameras:
+        cameras = CameraCache(config.dashboard.cameras)
+        cameras.start()  # 10 分ごとにカメラの配信が映っているかを見る
+    server = make_server(config, args.web_dir, host, port, transit, weather, aircraft, cameras)
     log.info("http://%s:%d/ で配信中（Ctrl+C で終了）", host, port)
     try:
         server.serve_forever()
@@ -313,6 +323,8 @@ def main() -> None:
             weather.stop()
         if aircraft is not None:
             aircraft.stop()
+        if cameras is not None:
+            cameras.stop()
         server.server_close()
 
 
