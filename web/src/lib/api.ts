@@ -167,7 +167,10 @@ async function getJson<T>(path: string): Promise<T> {
 	return (await res.json()) as T;
 }
 
-export const fetchConfig = () => getJson<DashboardConfig>('/api/config');
+/** 画面と設定の版。web/build を作り直したり、設定を変えてサーバーを起動し直したりすると変わる */
+export const fetchVersion = () =>
+	getJson<{ version: string }>('/api/version').then((body) => body.version);
+export const fetchConfig = () =>getJson<DashboardConfig>('/api/config');
 export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');

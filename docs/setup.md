@@ -144,7 +144,8 @@ sudo reboot
 - リポジトリは `~/raspberrypi-env-station` に置く。ユニットファイルがこの場所を前提にしている
 - 手で `uv run env-station` などを動かしているときは止めてから実行する。I2C やポートを取り合う
 - ユニットファイルを直したら、もう一度 `deploy/install.sh` を実行すると反映される
-- 画面を作り直して `web/build` を再ビルドしたときは、サービスの再起動はいらない。Chromium で F5 を押して読み直す
+- 画面を作り直して `web/build` を再ビルドしたときは、サービスの再起動はいらない。表示板が 2 分ごとに確かめて、2 分ほどで自分で読み直す
+- `config.toml` を直したときは `systemctl --user restart env-dashboard` する。表示板はこれも 2 分ほどで気づいて読み直す。F5 を押さなくてよい。固定したページと選んだカメラはそのまま残る
 
 ```sh
 systemctl --user status env-station env-dashboard   # 動いているか
