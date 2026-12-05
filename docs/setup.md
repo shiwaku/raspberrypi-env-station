@@ -26,7 +26,7 @@ MAX-M10S（I2C 0x42）と SCD40（0x62）は同じ I2C の線を共有する。�
 
 ### Tera Term の鍵を作る（PC で作業）
 
-Pi には PC の Tera Term から SSH で入る。パスワードでは入れないようにし、鍵の認証だけを許す。
+Pi には PC から SSH で入る。ここでは Tera Term を使うが、PowerShell の `ssh` でもよい（下の「PowerShell で Pi に入る」）。パスワードでは入れないようにし、鍵の認証だけを許す。
 
 1. Tera Term を起動し、「設定」→「SSH 鍵生成」を開く。
 2. 鍵の種類に **ED25519** を選んで「生成」を押す。
@@ -53,6 +53,37 @@ sudo sshd -T | grep -i passwordauthentication
 - 共用 Wi-Fi が端末どうしの通信を遮断している（クライアント分離）と、PC から Pi に届かない。そのときは運営者に相談するか、PC と Pi を LAN ケーブルで直接つなぐ
 - IP アドレスは再起動などで変わることがある。つながらなくなったら Pi の画面で `hostname -I` を見直す
 
+### PowerShell で Pi に入る（Tera Term の代わり）
+
+Tera Term は必須ではない。Windows には `ssh` が最初から入っていて、PowerShell から同じ鍵で入れる。Tera Term で保存した ED25519 の秘密鍵は OpenSSH の形式なので、そのまま使える。
+
+```powershell
+ssh -i $HOME\.ssh\id_ed25519 raspi-en@envstation.local   # 名前で見つからないときは IP アドレスにする
+```
+
+- 鍵は `C:\Users\<PC のユーザー名>\.ssh\` に置く。`UNPROTECTED PRIVATE KEY FILE` と断られたら、鍵を自分だけが読めるようにする
+
+  ```powershell
+  icacls $HOME\.ssh\id_ed25519 /inheritance:r /grant:r "${env:USERNAME}:R"
+  ```
+
+- 毎回の入力を短くするには、`$HOME\.ssh\config` に次を書く。以後は `ssh envstation` で入れる
+
+  ```text
+  Host envstation
+      HostName envstation.local
+      User raspi-en
+      IdentityFile ~/.ssh/id_ed25519
+  ```
+
+PC のブラウザで表示板を見るときは、ポート転送をつけて入る。つないでいるあいだ、PC で `http://localhost:8080` を開くと Pi の表示板が出る（Pi の Web サーバーは Pi の中からしか開けないので、SSH の中を通す）。
+
+```powershell
+ssh -L 8080:127.0.0.1:8080 envstation
+```
+
+Tera Term でも、「設定」→「SSH 転送」でローカルのポート 8080 をリモートの `127.0.0.1` のポート 8080 へ転送すれば同じことができる。大型モニターを Pi に直接つないで映すときは、SSH は要らない。
+
 ### 先に会社や自宅で動かしてみる
 
 コワーキングに置く前に、会社や自宅の Wi-Fi で計測と SSH を確かめてよい。Imager の Wi-Fi 欄には、最初に使う場所の Wi-Fi を入れる。
@@ -64,7 +95,7 @@ sudo nmcli dev wifi connect "<SSID>" --ask     # パスワードを聞かれる
 nmcli connection show                          # 登録済みの Wi-Fi の一覧
 ```
 
-IP アドレスは場所ごとに変わるので、移したら Pi の画面で `hostname -I` を見て、Tera Term の接続先を変える。
+IP アドレスは場所ごとに変わるので、移したら Pi の画面で `hostname -I` を見て、Tera Term や `ssh` の接続先を変える。
 
 ### コワーキングの共用 Wi-Fi で使う
 
@@ -73,11 +104,11 @@ IP アドレスは場所ごとに変わるので、移したら Pi の画面で 
 - 端末の登録（MAC アドレスの申請）が必要か。ブラウザでログインする方式（キャプティブポータル）だと、つなぐときに Pi の画面でログインし直す必要がある
 - 認証方式。WPA2/WPA3-Personal なら Imager の設定欄で足りる。WPA2-Enterprise（ID とパスワードで入る方式）なら、別に設定が要る
 - 常時接続する機器を置いてよいか
-- 端末どうしの通信が遮断されていないか（クライアント分離）。遮断されていると PC の Tera Term から Pi に入れない
+- 端末どうしの通信が遮断されていないか（クライアント分離）。遮断されていると PC から Pi に SSH で入れない
 
 共用回線にはほかの入居者の機器も載るので、Pi が受け付ける接続は SSH だけにし、それも鍵がないと入れないようにする。
 
-- SSH は鍵の認証だけを許す（パスワード認証は無効）。秘密鍵のある PC の Tera Term からだけ入れる
+- SSH は鍵の認証だけを許す（パスワード認証は無効）。秘密鍵のある PC からだけ入れる（Tera Term でも PowerShell の `ssh` でもよい）
 - ダッシュボードの Web サーバーは `127.0.0.1` だけで待ち受け、Pi 自身の画面からだけ開く
 - Wi-Fi は外向きの通信（気象庁 XML・ナウキャスト・背景地図・交通情報の取得、OS の更新）だけに使う
 - 背景地図は国土地理院の[地理院タイル](https://maps.gsi.go.jp/development/ichiran.html)の淡色地図・標準地図・シームレス空中写真を切り替えて使う（画像タイル、API キー不要、既定は淡色地図）。Pi には置かず、Chromium が直接読む。地図に「地理院タイル」の出典を表示する
