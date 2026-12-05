@@ -26,7 +26,7 @@
 	} from '#lib/co2.ts';
 	import DotChart from '#lib/DotChart.svelte';
 	import { buildNotices } from '#lib/notices.ts';
-	import OfficeMap from '#lib/OfficeMap.svelte';
+	import OfficesMap from '#lib/OfficesMap.svelte';
 	import Ticker from '#lib/Ticker.svelte';
 	import { transitNotices } from '#lib/transit.ts';
 	import TransitBoard from '#lib/TransitBoard.svelte';
@@ -209,12 +209,11 @@
 	style:height="{H}px"
 	style:transform="scale({scale})"
 >
-	<!-- 上半分：拠点の地図（2 つまで横に並べる） -->
-	<section class="absolute inset-x-0 top-0 grid h-[500px] gap-1.5 bg-black"
-		style:grid-template-columns="repeat({Math.max(config?.offices.length ?? 1, 1)}, 1fr)">
-		{#each config?.offices ?? [] as office (office.name)}
-			<OfficeMap {office} {scale} weather={weather.offices[office.name] ?? null} />
-		{/each}
+	<!-- 上半分：拠点をまとめた 1 枚の地図と、拠点ごとの気象の帯 -->
+	<section class="absolute inset-x-0 top-0 h-[500px] bg-black">
+		{#if config}
+			<OfficesMap offices={config.offices} {scale} weather={weather.offices} />
+		{/if}
 	</section>
 
 	<!-- 下半分：発車標風の表示板 -->

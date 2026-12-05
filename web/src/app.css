@@ -48,6 +48,53 @@ body {
 	}
 }
 
+/* 地図の上の拠点：印と名前の札。押すとその拠点に寄る */
+.office-pin {
+	display: flex;
+	align-items: center;
+	gap: 26px;
+	padding: 0;
+	border: 0;
+	background: none;
+	color: inherit;
+	font: inherit;
+	cursor: pointer;
+}
+.office-pin-label {
+	display: flex;
+	align-items: baseline;
+	gap: 12px;
+	padding: 4px 14px;
+	border: 2px solid #222;
+	background: rgb(13 13 13 / 0.9);
+	font-size: 36px;
+	letter-spacing: 0.12em;
+	white-space: nowrap;
+}
+.office-pin-label small {
+	font-size: 20px;
+	letter-spacing: 0.1em;
+	color: var(--color-led-dim);
+}
+
+/* 拡大・縮小のボタン（左上）。暗い地図に合わせて大きめにする */
+.maplibregl-ctrl-top-left .maplibregl-ctrl-group {
+	margin: 16px 0 0 16px !important;
+	background: rgb(13 13 13 / 0.9);
+	border: 2px solid #222;
+	box-shadow: none;
+}
+.maplibregl-ctrl-top-left .maplibregl-ctrl-group button {
+	width: 44px;
+	height: 44px;
+}
+.maplibregl-ctrl-top-left .maplibregl-ctrl-group button + button {
+	border-top: 2px solid #222;
+}
+.maplibregl-ctrl-top-left .maplibregl-ctrl-icon {
+	filter: invert(0.85);
+}
+
 /* 表示板の LED の粒の質感 */
 .led-grain::after {
 	content: '';
