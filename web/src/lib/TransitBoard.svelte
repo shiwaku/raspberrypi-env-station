@@ -83,19 +83,16 @@
 				{/if}
 				{#if otherTrains.length}
 					<!-- ほかの路線：乱れているものだけ 1 行ずつ、平常の路線はまとめて 1 行 -->
-					<div class="mt-2 bg-head px-2 py-0.5 text-[20px] text-muted">
-						{focusRows.length ? 'ほかの路線' : '路線'}
-					</div>
 					{#each shownBad as row (row.name)}
 						{@render trainLine(row, false)}
 					{/each}
 					{#if otherBad.length > shownBad.length}
 						<div class="flex h-11 shrink-0 items-center justify-between border-b border-rule px-2 text-[28px]">
-							<span>ほか {otherBad.length - shownBad.length} 路線</span><span class="text-warn">乱れあり</span>
+							<span>ほかの {otherBad.length - shownBad.length} 路線</span><span class="text-warn">乱れあり</span>
 						</div>
 					{:else if otherTrains.length > otherBad.length}
 						<div class="flex h-11 shrink-0 items-center justify-between border-b border-rule px-2 text-[28px]">
-							<span>{otherBad.length ? 'そのほか ' : ''}{otherTrains.length - otherBad.length} 路線</span>
+							<span>{focusRows.length || otherBad.length ? 'ほかの ' : ''}{otherTrains.length - otherBad.length} 路線</span>
 							<span class="text-ok">{otherBad.length ? '平常' : 'すべて平常'}</span>
 						</div>
 					{/if}
