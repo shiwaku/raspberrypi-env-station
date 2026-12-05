@@ -216,6 +216,8 @@
 		map.on('movestart', (e) => {
 			if (e.originalEvent) scheduleReturn();
 		});
+		// ウィンドウの大きさが変わったら、全体の位置を取り直す
+		map.on('resize', () => overview(false));
 		map.on('zoomstart', (e) => {
 			if (e.originalEvent) scheduleReturn();
 		});

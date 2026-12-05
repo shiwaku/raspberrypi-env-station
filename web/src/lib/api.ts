@@ -20,9 +20,19 @@ export interface Office {
 	zoom: number;
 }
 
+/** 表示板の「カメラ」のページに出す YouTube のライブ配信。動画 ID かチャンネル ID のどちらか */
+export interface Camera {
+	name: string;
+	title: string;
+	youtube_video: string;
+	youtube_channel: string;
+	credit: string;
+}
+
 export interface DashboardConfig {
 	station: Station | null;
 	offices: Office[];
+	cameras?: Camera[];
 }
 
 export interface Latest {

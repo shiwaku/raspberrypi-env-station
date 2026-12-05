@@ -43,12 +43,30 @@ class Office:
 
 
 @dataclass(frozen=True)
+class Camera:
+    """表示板の「カメラ」のページに出す YouTube のライブ配信。"""
+
+    name: str  # 見出し（東京 など）
+    title: str  # 何が映っているか（御茶ノ水 神田駿河台 など）
+    # 配信の動画 ID か、チャンネル ID のどちらか。チャンネル ID ならそのチャンネルのいまの配信を出す
+    # （配信をやり直すと動画 ID は変わる。チャンネルに配信が 1 つだけなら、チャンネル ID が安定）
+    youtube_video: str = ""
+    youtube_channel: str = ""
+    credit: str = ""  # 配信者・権利者の表示
+
+
+MAX_CAMERAS = 2
+_YOUTUBE_ID = re.compile(r"^[A-Za-z0-9_-]+$")
+
+
+@dataclass(frozen=True)
 class DashboardConfig:
     """大型モニター用ダッシュボードの設定。"""
 
     host: str = "127.0.0.1"  # 共用 Wi-Fi から開けないよう Pi 自身だけで待ち受ける
     port: int = 8080
     offices: tuple[Office, ...] = ()  # 空なら設置場所（station）を 1 つだけ出す
+    cameras: tuple[Camera, ...] = ()  # 空なら「カメラ」のページを出さない
 
 
 @dataclass(frozen=True)
@@ -112,16 +130,36 @@ def parse_weather_area(data: dict[str, Any] | None) -> WeatherArea | None:
 MAX_OFFICES = 2  # 画面の上半分に並べられる数
 
 
+def parse_camera(data: dict[str, Any]) -> Camera:
+    video = str(data.get("youtube_video", ""))
+    channel = str(data.get("youtube_channel", ""))
+    if bool(video) == bool(channel):
+        raise ValueError("dashboard.cameras は youtube_video・youtube_channel のどちらか 1 つ")
+    if not _YOUTUBE_ID.match(video or channel):
+        raise ValueError(f"YouTube の ID が正しくありません: {video or channel!r}")
+    return Camera(
+        name=str(data["name"]),
+        title=str(data.get("title", "")),
+        youtube_video=video,
+        youtube_channel=channel,
+        credit=str(data.get("credit", "")),
+    )
+
+
 def parse_dashboard(data: dict[str, Any] | None) -> DashboardConfig:
     if not data:
         return DashboardConfig()
     offices = tuple(parse_office(o) for o in data.get("offices", []))
     if len(offices) > MAX_OFFICES:
         raise ValueError(f"dashboard.offices は {MAX_OFFICES} つまでにしてください")
+    cameras = tuple(parse_camera(c) for c in data.get("cameras", []))
+    if len(cameras) > MAX_CAMERAS:
+        raise ValueError(f"dashboard.cameras は {MAX_CAMERAS} つまでにしてください")
     return DashboardConfig(
         host=str(data.get("host", "127.0.0.1")),
         port=int(data.get("port", 8080)),
         offices=offices,
+        cameras=cameras,
     )
 
 

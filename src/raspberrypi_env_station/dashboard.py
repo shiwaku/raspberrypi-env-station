@@ -11,6 +11,7 @@ import json
 import logging
 import mimetypes
 import sqlite3
+from dataclasses import asdict
 from datetime import UTC, datetime, timedelta
 from http import HTTPStatus
 from http.server import BaseHTTPRequestHandler, ThreadingHTTPServer
@@ -181,7 +182,11 @@ class DashboardHandler(BaseHTTPRequestHandler):
             match path:
                 case "/api/config":
                     st = station(self.config, conn)
-                    body: Any = {"station": st, "offices": offices(self.config, st)}
+                    body: Any = {
+                        "station": st,
+                        "offices": offices(self.config, st),
+                        "cameras": [asdict(c) for c in self.config.dashboard.cameras],
+                    }
                 case "/api/latest":
                     body = latest(conn)
                 case "/api/transit":

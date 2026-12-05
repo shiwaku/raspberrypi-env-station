@@ -124,7 +124,7 @@ def test_missing_database_returns_empty(tmp_path):
         base = f"http://127.0.0.1:{srv.server_address[1]}"
         assert get_json(f"{base}/api/latest")["co2_ppm"] is None
         assert get_json(f"{base}/api/series?metric=co2_ppm")["points"] == []
-        assert get_json(f"{base}/api/config") == {"station": None, "offices": []}
+        assert get_json(f"{base}/api/config") == {"station": None, "offices": [], "cameras": []}
     finally:
         srv.shutdown()
         srv.server_close()
@@ -174,3 +174,32 @@ def test_offices_default_to_station(tmp_path):
 def test_parse_dashboard_rejects_bad_offices(offices):
     with pytest.raises(ValueError):
         parse_config({"dashboard": {"offices": offices}})
+
+
+def test_parse_cameras():
+    cfg = parse_config(
+        {
+            "dashboard": {
+                "cameras": [
+                    {"name": "東京", "title": "御茶ノ水", "youtube_channel": "UCabc_-1"},
+                    {"name": "札幌", "youtube_video": "RBHsITnIoI0"},
+                ]
+            }
+        }
+    )
+    tokyo, sapporo = cfg.dashboard.cameras
+    assert tokyo.youtube_channel == "UCabc_-1" and tokyo.youtube_video == ""
+    assert sapporo.youtube_video == "RBHsITnIoI0" and sapporo.title == ""
+
+
+@pytest.mark.parametrize(
+    "camera",
+    [
+        {"name": "東京"},  # どちらもない
+        {"name": "東京", "youtube_video": "a", "youtube_channel": "b"},  # 両方ある
+        {"name": "東京", "youtube_video": "a b"},  # ID に使えない文字
+    ],
+)
+def test_parse_cameras_rejects_bad(camera):
+    with pytest.raises(ValueError):
+        parse_config({"dashboard": {"cameras": [camera]}})

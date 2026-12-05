@@ -45,6 +45,21 @@ area = "130010"     # 天気・降水確率の区域（東京地方）
 station = "44132"   # 気温の地点（東京）
 city = "1310100"    # 警報・注意報の市町村（千代田区）
 
+# 表示板の「カメラ」のページに出す YouTube のライブ配信（2 つまで）。書かなければページを出さない
+# youtube_channel（そのチャンネルのいまの配信）か youtube_video（配信の動画 ID）のどちらかを書く
+# 動画 ID は配信をやり直すと変わるので、映らなくなったら YouTube で今の ID を調べて書き直す
+[[dashboard.cameras]]
+name = "東京"
+title = "御茶ノ水（神田駿河台）"
+youtube_channel = "UCEoWbLkE7SZ46OSxYzGv_FQ"
+credit = "東京御茶ノ水ライブ"
+
+[[dashboard.cameras]]
+name = "札幌"
+title = "大通・創世スクエア"
+youtube_video = "RBHsITnIoI0"
+credit = "朝日新聞LIVE"
+
 # 運行状況（飛行機・東京の地下鉄）。公共交通オープンデータセンター（ODPT）から取る
 # 書かなければ、ダッシュボードの表示板は室内環境だけになる
 [transit]

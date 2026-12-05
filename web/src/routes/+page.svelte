@@ -2,6 +2,7 @@
 	import { onMount } from 'svelte';
 	import { isAirportCode, AIRPORTS } from '#lib/airport/airports.ts';
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
+	import CameraBoard from '#lib/CameraBoard.svelte';
 	import { AirportLive } from '#lib/airport/live.svelte.ts';
 	import {
 		fetchAircraftIndex,
@@ -44,17 +45,20 @@
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
-	// 画面は 1920×1080 で組み、ウィンドウに合わせて拡大・縮小する
-	const W = 1920;
-	const H = 1080;
+	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
+	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
+	const BASE_W = 1920;
+	const BASE_H = 1080;
 
 	let config = $state<DashboardConfig | null>(null);
 	let latest = $state<Latest | null>(null);
 	let co2Series = $state<Point[]>([]);
 	let now = $state(Date.now());
-	let innerWidth = $state(W);
-	let innerHeight = $state(H);
-	let scale = $derived(Math.min(innerWidth / W, innerHeight / H));
+	let innerWidth = $state(BASE_W);
+	let innerHeight = $state(BASE_H);
+	let scale = $derived(Math.min(innerWidth / BASE_W, innerHeight / BASE_H));
+	let W = $derived(innerWidth / scale);
+	let H = $derived(innerHeight / scale);
 	let error = $state<string | null>(null);
 	let transit = $state<Transit>({ enabled: false });
 	let qzss = $state<Qzss>({ enabled: false });
@@ -70,11 +74,12 @@
 	let temp = $derived(stale ? null : (latest?.temperature_c ?? null));
 	let humidity = $derived(stale ? null : (latest?.humidity_pct ?? null));
 	// 表示板のページ：室内環境と、設定があれば運行状況
-	type Page = 'env' | 'transit' | 'airport';
+	type Page = 'env' | 'transit' | 'airport' | 'camera';
 	let pages = $derived<Page[]>([
 		'env',
 		...(transit.enabled ? (['transit'] as const) : []),
-		...(airports.length ? (['airport'] as const) : [])
+		...(airports.length ? (['airport'] as const) : []),
+		...(config?.cameras?.length ? (['camera'] as const) : [])
 	]);
 	let page = $derived(pages[pageIndex % pages.length]!);
 	// ページごとの見出し・説明・右上の名前
@@ -93,6 +98,11 @@
 			title: '空港のまわりを飛ぶ飛行機',
 			note: 'いま飛んでいる機体の位置',
 			tab: '空港'
+		},
+		camera: {
+			title: 'オフィスのまわりのライブカメラ',
+			note: 'いまの街のようす（YouTube のライブ配信）',
+			tab: 'カメラ'
 		}
 	});
 	// ページは自動で切り替える。名前を押したらそのページにして、しばらく止める
@@ -293,7 +303,9 @@
 	{/snippet}
 
 	<!-- 上（?layout=side のときは左）：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
-	<section class="card absolute top-4 left-4 {side ? 'bottom-4 w-[952px]' : 'right-4 h-[566px]'}">
+	<section
+		class="card absolute top-4 left-4 {side ? 'bottom-4 w-[calc(50%-24px)]' : 'right-4 bottom-[500px]'}"
+	>
 		{#if config}
 			<OfficesMap offices={config.offices} {scale} weather={weather.offices} stack={side} />
 		{/if}
@@ -309,14 +321,16 @@
 
 	{#if side}
 		<!-- 左右に分けるときは、日付と時刻を右の上に出す -->
-		<section class="card absolute top-4 right-4 left-[984px] flex h-[104px] items-center justify-end px-8">
+		<section
+			class="card absolute top-4 right-4 left-[calc(50%+8px)] flex h-[104px] items-center justify-end px-8"
+		>
 			{@render clock()}
 		</section>
 	{/if}
 
 	<!-- 下（?layout=side のときは右）：ページを切り替える表示板 -->
 	<section
-		class="card absolute right-4 bottom-4 flex flex-col {side ? 'top-[136px] left-[984px]' : 'left-4 h-[468px]'}"
+		class="card absolute right-4 bottom-4 flex flex-col {side ? 'top-[136px] left-[calc(50%+8px)]' : 'left-4 h-[468px]'}"
 	>
 		<header class="flex items-center justify-between border-b border-rule px-8 py-2">
 			<!-- 見出しと、何を出しているかの説明 -->
@@ -357,6 +371,8 @@
 				vertical={side}
 				error={transit.error}
 			/>
+		{:else if page === 'camera' && config?.cameras?.length}
+			<CameraBoard cameras={config.cameras} active={page === 'camera'} vertical={side} />
 		{:else if page === 'env'}
 		<div class="grid min-h-0 flex-1 {side ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-cols-[1fr_820px]'}">
 			<div class="flex flex-col border-rule {side ? 'border-b' : 'border-r'}">
