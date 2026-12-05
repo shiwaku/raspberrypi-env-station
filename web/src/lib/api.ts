@@ -20,13 +20,15 @@ export interface Office {
 	zoom: number;
 }
 
-/** 表示板の「カメラ」のページに出す YouTube のライブ配信。動画 ID かチャンネル ID のどちらか */
+/** 表示板の「カメラ」のページに出す YouTube のライブ配信。動画 ID とチャンネル ID の少なくともどちらか */
 export interface Camera {
 	name: string;
 	title: string;
 	youtube_video: string;
 	youtube_channel: string;
 	credit: string;
+	/** チャンネルのいまの配信に切り替えるとき、題名に含まれているはずの言葉 */
+	match: string;
 	/** カメラのおおよその位置。書いていなければ null（地図に印を出さない） */
 	latitude: number | null;
 	longitude: number | null;
@@ -36,6 +38,18 @@ export interface DashboardConfig {
 	station: Station | null;
 	offices: Office[];
 	cameras?: Camera[];
+}
+
+/**
+ * カメラの配信がいま映っているか（/api/cameras）。キーは設定に書いた ID（動画 ID か、無ければチャンネル ID）。
+ * video_id は埋め込みに使う動画 ID（配信をやり直して変わったら新しい ID）。status は live（配信中）・
+ * offline（配信停止中）・unknown（まだ調べていない）
+ */
+export interface CameraStatus {
+	video_id: string;
+	status: 'live' | 'offline' | 'unknown';
+	checked_at: string | null;
+	error: string | null;
 }
 
 export interface Latest {
@@ -147,6 +161,8 @@ export const fetchConfig = () => getJson<DashboardConfig>('/api/config');
 export const fetchLatest = () => getJson<Latest>('/api/latest');
 export const fetchTransit = () => getJson<Transit>('/api/transit');
 export const fetchWeather = () => getJson<WeatherResponse>('/api/weather');
+export const fetchCameras = () =>
+	getJson<{ cameras: Record<string, CameraStatus> }>('/api/cameras').then((b) => b.cameras);
 export const fetchQzss = () => getJson<Qzss>('/api/qzss');
 export const fetchAircraftIndex = () => getJson<AircraftIndex>('/api/aircraft');
 export const fetchAircraft = (code: string) =>

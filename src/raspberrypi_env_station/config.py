@@ -48,11 +48,15 @@ class Camera:
 
     name: str  # 見出し（東京 など）
     title: str  # 何が映っているか（御茶ノ水 神田駿河台 など）
-    # 配信の動画 ID か、チャンネル ID のどちらか。チャンネル ID ならそのチャンネルのいまの配信を出す
-    # （配信をやり直すと動画 ID は変わる。チャンネルに配信が 1 つだけなら、チャンネル ID が安定）
+    # 配信の動画 ID と、配信しているチャンネルの ID（UC…）。少なくともどちらか 1 つ。
+    # 配信をやり直すと動画 ID は変わるので、チャンネル ID も書いておくと、
+    # env-dashboard がそのチャンネルのいまの配信を探して切り替える
     youtube_video: str = ""
     youtube_channel: str = ""
     credit: str = ""  # 配信者・権利者の表示
+    # チャンネルのいまの配信に切り替えるとき、題名に含まれているはずの言葉。無ければ title を使う
+    # （ニュースのチャンネルは同時にいくつも配信するので、違う配信に切り替えないため）
+    match: str = ""
     # カメラのおおよその位置（WGS84）。書けば拠点の地図にカメラの印を出す
     latitude: float | None = None
     longitude: float | None = None
@@ -137,10 +141,13 @@ MAX_OFFICES = 2  # 画面の上半分に並べられる数
 def parse_camera(data: dict[str, Any]) -> Camera:
     video = str(data.get("youtube_video", ""))
     channel = str(data.get("youtube_channel", ""))
-    if bool(video) == bool(channel):
-        raise ValueError("dashboard.cameras は youtube_video・youtube_channel のどちらか 1 つ")
-    if not _YOUTUBE_ID.match(video or channel):
-        raise ValueError(f"YouTube の ID が正しくありません: {video or channel!r}")
+    if not video and not channel:
+        raise ValueError("dashboard.cameras には youtube_video か youtube_channel を書いてください")
+    for v in (video, channel):
+        if v and not _YOUTUBE_ID.match(v):
+            raise ValueError(f"YouTube の ID が正しくありません: {v!r}")
+    if channel and not channel.startswith("UC"):
+        raise ValueError(f"youtube_channel は UC で始まるチャンネル ID にしてください: {channel!r}")
     lat, lon = data.get("latitude"), data.get("longitude")
     if (lat is None) != (lon is None):
         raise ValueError("dashboard.cameras の latitude・longitude は両方書くか、両方書かない")
@@ -153,6 +160,7 @@ def parse_camera(data: dict[str, Any]) -> Camera:
         youtube_video=video,
         youtube_channel=channel,
         credit=str(data.get("credit", "")),
+        match=str(data.get("match", "")),
         latitude=lat,
         longitude=lon,
     )

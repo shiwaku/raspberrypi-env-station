@@ -192,11 +192,34 @@ def test_parse_cameras():
     assert sapporo.youtube_video == "RBHsITnIoI0" and sapporo.title == ""
 
 
+def test_parse_camera_video_and_channel():
+    cfg = parse_config(
+        {
+            "dashboard": {
+                "cameras": [
+                    {
+                        "name": "札幌",
+                        "title": "大通",
+                        "youtube_video": "RBHsITnIoI0",
+                        "youtube_channel": "UCaHr0a1x8zmQ1dxanCeuesA",
+                        "match": "創世スクエア",
+                    }
+                ]
+            }
+        }
+    )
+    (cam,) = cfg.dashboard.cameras
+    assert cam.youtube_video == "RBHsITnIoI0"
+    assert cam.youtube_channel == "UCaHr0a1x8zmQ1dxanCeuesA"
+    assert cam.match == "創世スクエア"
+
+
 @pytest.mark.parametrize(
     "camera",
     [
         {"name": "東京"},  # どちらもない
-        {"name": "東京", "youtube_video": "a", "youtube_channel": "b"},  # 両方ある
+        {"name": "東京", "youtube_channel": "abc"},  # チャンネル ID は UC で始まる
+        {"name": "東京", "youtube_video": "a", "youtube_channel": "UC a"},  # ID に使えない文字
         {"name": "東京", "youtube_video": "a b"},  # ID に使えない文字
     ],
 )

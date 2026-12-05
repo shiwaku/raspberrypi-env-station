@@ -47,14 +47,17 @@ city = "1310100"    # 警報・注意報の市町村（千代田区）
 
 # 表示板の「カメラ」のページに出す YouTube のライブ配信。書かなければページを出さない
 # 同じ name のカメラは 1 つの枠にまとまり、枠の中のボタンで切り替える（枠は 2 つ、1 つの枠に 6 つまで）
-# youtube_video（配信の動画 ID）か youtube_channel（そのチャンネルのいまの配信）のどちらかを書く
-# youtube_channel は YouTube 側で再生できないことがあるので、ふつうは youtube_video を使う
-# 動画 ID は配信をやり直すと変わるので、映らなくなったら YouTube で今の ID を調べて書き直す
+# youtube_video（配信の動画 ID）と youtube_channel（配信しているチャンネルの ID、UC…）を書く
+# 動画 ID は配信をやり直すと変わる。env-dashboard が 10 分ごとに配信を見て、終わっていたら
+# そのチャンネルのいまの配信を探して切り替える。ニュースのチャンネルは同時にいくつも配信するので、
+# 題名に match（無ければ title）を含む配信か、前に映していた配信と同じ題名のときだけ切り替える
+# 見つからなければ、画面に「配信停止中」と出す
 # latitude・longitude（カメラのおおよその位置）を書くと、拠点の地図にカメラの印を出す。押すとそのカメラに切り替わる
 [[dashboard.cameras]]
 name = "東京"
 title = "御茶ノ水"
 youtube_video = "kIvBtNJdh3c"
+youtube_channel = "UCEoWbLkE7SZ46OSxYzGv_FQ"
 latitude = 35.6995   # 御茶ノ水駅
 longitude = 139.7653
 credit = "東京御茶ノ水ライブ"
@@ -63,6 +66,7 @@ credit = "東京御茶ノ水ライブ"
 name = "東京"
 title = "秋葉原"
 youtube_video = "4cA_-WAm-SE"
+youtube_channel = "UCrGS8VyrgCqYwaogH5bQpxQ"
 latitude = 35.6983   # 秋葉原駅
 longitude = 139.7731
 credit = "Cerevo live camera"
@@ -71,6 +75,7 @@ credit = "Cerevo live camera"
 name = "東京"
 title = "東京駅"
 youtube_video = "ZN4gh5IOowM"
+youtube_channel = "UCoS1S0V-QdSl_xe29G8mKcQ"
 latitude = 35.6814   # 東京駅 丸の内口
 longitude = 139.7650
 credit = "大丸有協議会"
@@ -79,6 +84,7 @@ credit = "大丸有協議会"
 name = "東京"
 title = "渋谷"
 youtube_video = "dfVK7ld38Ys"
+youtube_channel = "UCoQBJMzcwmXrRSHBFAlTsIw"
 latitude = 35.6595   # 渋谷スクランブル交差点
 longitude = 139.7005
 credit = "FNNプライムオンライン"
@@ -87,6 +93,7 @@ credit = "FNNプライムオンライン"
 name = "東京"
 title = "新宿"
 youtube_video = "lA6TaaMGgDo"
+youtube_channel = "UC56apcbc2pLZ9xyBizbD1Dg"
 latitude = 35.6957   # 西武新宿駅前（ユニカビジョン）
 longitude = 139.7002
 credit = "インフォ新宿 channel"
@@ -95,6 +102,7 @@ credit = "インフォ新宿 channel"
 name = "東京"
 title = "羽田空港"
 youtube_video = "2f9NOSw-FqM"
+youtube_channel = "UC6AG81pAkf6Lbi_1VC5NmPA"
 latitude = 35.5487   # 羽田空港 第1ターミナル
 longitude = 139.7850
 credit = "TBS NEWS DIG"
@@ -103,6 +111,8 @@ credit = "TBS NEWS DIG"
 name = "札幌"
 title = "大通"
 youtube_video = "RBHsITnIoI0"
+youtube_channel = "UCaHr0a1x8zmQ1dxanCeuesA"
+match = "創世スクエア"   # 配信の題名に「大通」が無いので、題名に含まれる言葉を書く
 latitude = 43.0622   # さっぽろ創世スクエア
 longitude = 141.3560
 credit = "朝日新聞LIVE"
@@ -111,6 +121,7 @@ credit = "朝日新聞LIVE"
 name = "札幌"
 title = "札幌駅"
 youtube_video = "gaNLXSEUVRw"
+youtube_channel = "UCuY1i-Tic2G2xmox2_0h-Fw"
 latitude = 43.0686   # JR札幌駅
 longitude = 141.3508
 credit = "HTB北海道テレビ"
@@ -119,6 +130,7 @@ credit = "HTB北海道テレビ"
 name = "札幌"
 title = "すすきの"
 youtube_video = "wRYonRnKsKw"
+youtube_channel = "UCmluFv8LmQmKpmq0wyCAVgA"
 latitude = 43.0555   # すすきの交差点
 longitude = 141.3531
 credit = "SODANEチャンネル"
@@ -127,6 +139,7 @@ credit = "SODANEチャンネル"
 name = "札幌"
 title = "狸小路"
 youtube_video = "Hb5_1u3iWpU"
+youtube_channel = "UCRZplV8vE67bgCI6_3sm3mQ"
 latitude = 43.0577   # 狸小路4丁目
 longitude = 141.3530
 credit = "たぬきやLIVE"
@@ -135,6 +148,7 @@ credit = "たぬきやLIVE"
 name = "札幌"
 title = "新千歳空港"
 youtube_video = "3SKn4LgGJk8"
+youtube_channel = "UCOZv-6MiXqJdLpmYtR431Ow"
 latitude = 42.7870   # 新千歳空港ターミナル
 longitude = 141.6810
 credit = "STVニュース北海道"
