@@ -23,10 +23,10 @@ fail() {
 [ "$REPO" = "$EXPECTED" ] || fail "リポジトリは $EXPECTED に置く（今は $REPO）。ユニットファイルがこの場所を前提にしている"
 [ -f "$REPO/config.toml" ] || fail "config.toml がない。cp config.example.toml config.toml して設置場所を書く"
 [ -x "$REPO/.venv/bin/env-station" ] || fail ".venv がない。uv sync --extra pi を実行する"
-[ -f "$REPO/web/build/index.html" ] || fail "web/build がない。README の「ダッシュボード」の手順でビルドする"
+[ -f "$REPO/web/build/index.html" ] || fail "web/build がない。docs/dashboard.md の手順でビルドする"
 id -nG | grep -qw i2c || fail "$USER が i2c グループに入っていない。sudo usermod -aG i2c $USER のあと再ログイン"
 if $WITH_GNSS; then
-  [ -x "$HOME/qzss_dcr/.venv/bin/python" ] || fail "$HOME/qzss_dcr/.venv がない。README の「災危通報の受信」の手順で用意する"
+  [ -x "$HOME/qzss_dcr/.venv/bin/python" ] || fail "$HOME/qzss_dcr/.venv がない。docs/qzss.md の手順で用意する"
 fi
 
 SERVICES=(env-station env-dashboard)

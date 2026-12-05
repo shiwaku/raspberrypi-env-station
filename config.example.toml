@@ -25,7 +25,7 @@ address = "北海道札幌市中央区大通西8丁目1-8 F-60 3F"
 latitude = 43.059081   # 札幌本社（大通西8丁目1-8）
 longitude = 141.345629
 # 地図の下に出す天気予報と警報・注意報（気象庁防災情報 XML）。書かなければ帯を出さない
-# コードの調べ方は README の「気象」を参照
+# コードの調べ方は docs/dashboard.md の「気象」を参照
 [dashboard.offices.weather]
 office = "016000"   # 府県予報区（石狩・空知・後志地方）
 area = "016010"     # 天気・降水確率の区域（石狩地方）
@@ -124,7 +124,7 @@ credit = "STVニュース北海道"
 odpt_token = ""
 # 出発空港と到着空港（IATA コード）。JAL・ANA の便を出す（AIRDO は ANA の共同運航便として出る）
 flight_routes = [["CTS", "HND"], ["HND", "CTS"]]
-# 東京の地下鉄の路線（東京メトロはトークンが必要、都営は不要）。ID の一覧は README を参照
+# 東京の地下鉄の路線（東京メトロはトークンが必要、都営は不要）。ID の一覧は docs/dashboard.md を参照
 # 東京メトロの路線はまとめて 1 回で取るので、全部書いても ODPT への問い合わせは増えない
 railways = [
   "odpt.Railway:TokyoMetro.Ginza",
