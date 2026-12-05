@@ -30,6 +30,7 @@
 
 	const STRIP_H = 100; // 気象の帯の高さ
 	const MARGIN = 60; // 全体を見せるときの、拠点の印と地図の端とのすきま
+	const PIN_H = 70; // ピンの高さ。上の端ではピンと名前の札が切れないよう、その分あける
 	const IDLE_MS = 60_000; // これだけ触らなければ全体の位置に戻る
 
 	let strips = $derived(
@@ -47,7 +48,7 @@
 	// 印を押したときに出す、拠点の名前と住所の吹き出し（1 つだけ）
 	const popup = new Popup({
 		anchor: 'bottom',
-		offset: 30,
+		offset: 72, // ピンの頭の上に出す
 		closeButton: false,
 		closeOnClick: true,
 		maxWidth: 'none',
@@ -79,7 +80,7 @@
 		const bounds = new LngLatBounds();
 		for (const o of offices) bounds.extend([o.longitude, o.latitude]);
 		map.fitBounds(bounds, {
-			padding: { top: MARGIN, left: MARGIN, right: MARGIN, bottom: bottomPad + MARGIN },
+			padding: { top: MARGIN + PIN_H, left: MARGIN, right: MARGIN, bottom: bottomPad + MARGIN },
 			duration
 		});
 	}
@@ -139,25 +140,30 @@
 		map.addControl(new NavigationControl({ showCompass: false }), 'top-left');
 
 		for (const o of offices) {
-			const el = document.createElement('button');
-			el.type = 'button';
-			el.className = 'office-pin';
-			el.innerHTML = '<span class="office-marker"></span><span class="office-pin-label"></span>';
-			const label = el.querySelector<HTMLElement>('.office-pin-label')!;
+			const fly = (e: Event) => {
+				e.stopPropagation();
+				map.flyTo({ center: [o.longitude, o.latitude], zoom: o.zoom, duration: 1500 });
+				popup.setLngLat([o.longitude, o.latitude]).setDOMContent(popupContent(o)).addTo(map);
+				scheduleReturn();
+			};
+			// よくある地図のピン（MapLibre の標準の印）。先が拠点の位置を指す
+			const pin = new Marker({ color: '#e53935', scale: 1.6 })
+				.setLngLat([o.longitude, o.latitude])
+				.addTo(map);
+			pin.getElement().classList.add('office-pin');
+			pin.getElement().addEventListener('click', fly);
+			// 拠点の名前の札はピンの右に出す
+			const label = document.createElement('button');
+			label.type = 'button';
+			label.className = 'office-pin office-pin-label';
 			label.textContent = o.name;
 			if (o.label) {
 				const small = document.createElement('small');
 				small.textContent = o.label;
 				label.append(small);
 			}
-			el.addEventListener('click', (e) => {
-				e.stopPropagation();
-				map.flyTo({ center: [o.longitude, o.latitude], zoom: o.zoom, duration: 1500 });
-				popup.setLngLat([o.longitude, o.latitude]).setDOMContent(popupContent(o)).addTo(map);
-				scheduleReturn();
-			});
-			// 印の中心（四角）を拠点の位置に合わせ、名前は右に出す
-			new Marker({ element: el, anchor: 'left', offset: [-11, 0] })
+			label.addEventListener('click', fly);
+			new Marker({ element: label, anchor: 'left', offset: [24, -48] })
 				.setLngLat([o.longitude, o.latitude])
 				.addTo(map);
 		}
