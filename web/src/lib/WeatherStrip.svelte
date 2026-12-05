@@ -7,8 +7,8 @@
 	let { name, weather }: { name: string; weather: OfficeWeather } = $props();
 
 	let warn = $derived(warningText(weather));
-	// 帯に収まるのは 5 つまで（昼は明日の 18〜24 時が入らない）
-	let blocks = $derived((weather.pop_blocks ?? []).slice(0, 5));
+	// 今の時間帯から 4 つ（24 時間分）
+	let blocks = $derived((weather.pop_blocks ?? []).slice(0, 4));
 	const TONE = {
 		green: 'text-ok',
 		amber: 'text-warn',
@@ -19,7 +19,7 @@
 		iso ? new Date(iso).toLocaleTimeString('ja-JP', { hour: '2-digit', minute: '2-digit' }) : '';
 </script>
 
-<div class="grid h-full min-w-0 grid-cols-[104px_236px_156px_306px_1fr] bg-plate">
+<div class="grid h-full min-w-0 grid-cols-[104px_256px_164px_254px_1fr] bg-plate">
 	<div class="flex flex-col items-center justify-center gap-1 border-r border-rule bg-brand-soft">
 		<b class="text-[30px] leading-none font-bold text-brand">{name}</b>
 		<span class="text-[16px] leading-none font-medium text-brand">天気予報</span>
@@ -51,7 +51,7 @@
 			<span class="text-[16px] leading-none text-muted">降水確率</span>
 			<div class="mt-1 flex">
 				{#each blocks as b, i (`${b.day}-${b.start}`)}
-					<div class="flex w-[56px] flex-col leading-none">
+					<div class="flex w-[58px] flex-col leading-none">
 						<span class="h-[15px] text-[14px] font-medium text-brand"
 							>{i === 0 || blocks[i - 1]!.day !== b.day ? b.day : ''}</span
 						>
