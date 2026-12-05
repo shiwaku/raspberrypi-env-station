@@ -7,6 +7,7 @@ uv run env-dashboard --config config.toml
 """
 
 import argparse
+import hashlib
 import json
 import logging
 import mimetypes
@@ -21,6 +22,7 @@ from urllib.parse import parse_qs, urlsplit
 
 from raspberrypi_env_station.aircraft import AircraftCache
 from raspberrypi_env_station.config import Config, load_config
+from raspberrypi_env_station.gnss_status import gnss_body
 from raspberrypi_env_station.qzss import qzss_body
 from raspberrypi_env_station.transit import AIRPORTS, TransitCache, sources
 from raspberrypi_env_station.weather import WeatherCache
@@ -151,10 +153,39 @@ def weather_body(config: Config, cache: WeatherCache | None) -> dict[str, Any]:
 
 
 def aircraft_index(cache: AircraftCache | None) -> dict[str, Any]:
-    """機体を取っている空港の一覧。設定が無ければ enabled: false。"""
+    """機体を取っている空港の一覧と取り直す間隔（秒）。設定が無ければ enabled: false。"""
     if cache is None or not cache.config.enabled:
         return {"enabled": False}
-    return {"enabled": True, "airports": list(cache.config.airports)}
+    return {
+        "enabled": True,
+        "airports": list(cache.config.airports),
+        "interval_s": cache.config.interval_s,
+    }
+
+
+class PageVersion:
+    """画面と設定の版。web/build の作り直しや設定の読み直しで変わり、画面はそれを見て読み直す。
+
+    index.html はビルドのたびに中身が変わるので、その中身のハッシュを使う。
+    毎回読むと無駄なので、更新時刻と大きさが同じあいだは前の値を使う。
+    """
+
+    def __init__(self, config: Config, web_dir: Path) -> None:
+        self.index = web_dir / "index.html"
+        self.config_hash = hashlib.sha256(repr(config).encode()).hexdigest()[:8]
+        self._key: tuple[int, int] | None = None
+        self._page_hash = ""
+
+    def get(self) -> str:
+        try:
+            st = self.index.stat()
+            key = (st.st_mtime_ns, st.st_size)
+            if key != self._key:
+                self._page_hash = hashlib.sha256(self.index.read_bytes()).hexdigest()[:8]
+                self._key = key
+        except OSError:  # まだビルドしていない
+            self._key, self._page_hash = None, ""
+        return f"{self._page_hash}-{self.config_hash}"
 
 
 def make_weather(config: Config) -> WeatherCache | None:
@@ -165,6 +196,7 @@ def make_weather(config: Config) -> WeatherCache | None:
 class DashboardHandler(BaseHTTPRequestHandler):
     config: Config
     web_dir: Path
+    version: PageVersion
     transit: TransitCache | None = None
     weather: WeatherCache | None = None
     aircraft: AircraftCache | None = None
@@ -187,6 +219,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                         "offices": offices(self.config, st),
                         "cameras": [asdict(c) for c in self.config.dashboard.cameras],
                     }
+                case "/api/version":
+                    body = {"version": self.version.get()}
                 case "/api/latest":
                     body = latest(conn)
                 case "/api/transit":
@@ -197,6 +231,8 @@ class DashboardHandler(BaseHTTPRequestHandler):
                     body = aircraft_index(self.aircraft)
                 case "/api/qzss":
                     body = qzss_body(self.config.qzss)
+                case "/api/gnss":
+                    body = gnss_body()
                 case _ if path.startswith("/api/aircraft/"):
                     code = path.removeprefix("/api/aircraft/").upper()
                     found = self.aircraft.body(code) if self.aircraft is not None else None
@@ -265,6 +301,7 @@ def make_server(
     attrs = {
         "config": config,
         "web_dir": web_dir,
+        "version": PageVersion(config, web_dir),
         "transit": transit,
         "weather": weather,
         "aircraft": aircraft,

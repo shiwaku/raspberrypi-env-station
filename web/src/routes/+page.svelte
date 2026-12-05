@@ -3,16 +3,21 @@
 	import { isAirportCode, AIRPORTS } from '#lib/airport/airports.ts';
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
 	import CameraBoard from '#lib/CameraBoard.svelte';
-	import { AirportLive } from '#lib/airport/live.svelte.ts';
+	import GnssBoard from '#lib/GnssBoard.svelte';
+	import { AirportLive, DEFAULT_INTERVAL_S, pollMs } from '#lib/airport/live.svelte.ts';
+	import { airportNotices } from '#lib/airport/notices.ts';
 	import {
 		fetchAircraftIndex,
 		fetchConfig,
+		fetchGnss,
 		fetchLatest,
 		fetchQzss,
 		fetchSeries,
 		fetchTransit,
+		fetchVersion,
 		fetchWeather,
 		type DashboardConfig,
+		type Gnss,
 		type Latest,
 		type Point,
 		type Qzss,
@@ -43,7 +48,8 @@
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
-	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
+	const GNSS_INTERVAL_MS = 10_000; // 衛星の様子（受信機の要約は 5 秒ごとに書かれる）
+	const VERSION_INTERVAL_MS = 2 * 60_000; // 画面の作り直しや設定の変更に気づくまでの間隔
 	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
 	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
 	const BASE_W = 1920;
@@ -61,6 +67,7 @@
 	let error = $state<string | null>(null);
 	let transit = $state<Transit>({ enabled: false });
 	let qzss = $state<Qzss>({ enabled: false });
+	let gnss = $state<Gnss>({ enabled: false });
 	let weather = $state<WeatherResponse>({ offices: {}, fetched_at: null, error: null });
 	// 空港のまわりの機体。設定のある空港だけ。ページが隠れていても取り続ける
 	let airports = $state<AirportLive[]>([]);
@@ -73,12 +80,13 @@
 	let temp = $derived(stale ? null : (latest?.temperature_c ?? null));
 	let humidity = $derived(stale ? null : (latest?.humidity_pct ?? null));
 	// 表示板のページ：室内環境と、設定があれば運行状況
-	type Page = 'env' | 'transit' | 'airport' | 'camera';
+	type Page = 'env' | 'transit' | 'airport' | 'camera' | 'gnss';
 	let pages = $derived<Page[]>([
 		'env',
 		...(transit.enabled ? (['transit'] as const) : []),
 		...(airports.length ? (['airport'] as const) : []),
-		...(config?.cameras?.length ? (['camera'] as const) : [])
+		...(config?.cameras?.length ? (['camera'] as const) : []),
+		...(gnss.enabled ? (['gnss'] as const) : [])
 	]);
 	// 固定したページ。null なら自動で切り替える。ブラウザを開き直しても残す
 	const PIN_KEY = 'env-dashboard:pinned-page';
@@ -107,6 +115,11 @@
 			title: 'オフィスのまわりのライブカメラ',
 			note: 'いまの街のようす（YouTube のライブ配信）',
 			tab: 'カメラ'
+		},
+		gnss: {
+			title: 'GNSS の受信のようす',
+			note: '受信機に見えている衛星と、求めた位置',
+			tab: '衛星'
 		}
 	});
 	// ページは PAGE_MS ごとに自動で切り替える。名前を押すとそのページで固定し、「自動」で戻す
@@ -149,12 +162,29 @@
 		...buildNotices(latest, stale, error),
 		...(transit.enabled
 			? transitNotices(transit.flights, transit.trains, transit.airports, transit.routes)
-			: [])
+			: []),
+		...airportNotices(
+			airports.map((a) => ({
+				name: a.airport.name,
+				polled: a.polled,
+				stale: a.stale(now),
+				flow: a.flowTrack
+			})),
+			now
+		)
 	]);
 
 	async function refreshWeather() {
 		try {
 			weather = await fetchWeather();
+		} catch (e) {
+			error = String(e);
+		}
+	}
+
+	async function refreshGnss() {
+		try {
+			gnss = await fetchGnss();
 		} catch (e) {
 			error = String(e);
 		}
@@ -193,16 +223,38 @@
 		}
 	}
 
+	// 開いたときの版。web/build を作り直したり、設定を変えてサーバーを起動し直したりすると変わるので、
+	// そのときはページを読み直す（表示板では誰も F5 を押さないため）。
+	// サーバーに届かないときは何もせず次を待つ。固定したページとカメラの選択は localStorage に残る
+	let version: string | null = null;
+	async function checkVersion() {
+		let v: string;
+		try {
+			v = await fetchVersion();
+		} catch {
+			return;
+		}
+		if (version === null) version = v;
+		else if (v !== version) location.reload();
+	}
+
 	function refreshAircraft() {
 		for (const a of airports) a.poll();
 	}
 
 	onMount(() => {
+		let aircraftTimer: ReturnType<typeof setInterval> | undefined;
+		let unmounted = false;
 		fetchAircraftIndex()
 			.then((idx) => {
-				if (!idx.enabled) return;
-				airports = idx.airports.filter(isAirportCode).map((c) => new AirportLive(AIRPORTS[c]));
+				if (!idx.enabled || unmounted) return;
+				// サーバーが取り直す間隔に合わせて、問い合わせの間隔と「受信なし」の判定を変える
+				const intervalS = idx.interval_s ?? DEFAULT_INTERVAL_S;
+				airports = idx.airports
+					.filter(isAirportCode)
+					.map((c) => new AirportLive(AIRPORTS[c], intervalS));
 				refreshAircraft();
+				aircraftTimer = setInterval(refreshAircraft, pollMs(intervalS));
 			})
 			.catch((e) => (error = String(e)));
 		fetchConfig()
@@ -212,19 +264,24 @@
 		refreshSeries();
 		refreshTransit();
 		refreshQzss();
+		refreshGnss();
 		refreshWeather();
+		checkVersion();
 		const timers = [
+			setInterval(checkVersion, VERSION_INTERVAL_MS),
 			setInterval(refreshWeather, WEATHER_INTERVAL_MS),
 			setInterval(refreshLatest, LATEST_INTERVAL_MS),
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
 			setInterval(refreshQzss, QZSS_INTERVAL_MS),
-			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
+			setInterval(refreshGnss, GNSS_INTERVAL_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
 		schedulePage(PAGE_MS);
 		return () => {
+			unmounted = true;
 			timers.forEach(clearInterval);
+			clearInterval(aircraftTimer);
 			clearTimeout(pageTimer);
 		};
 	});
@@ -398,6 +455,8 @@
 				vertical={side}
 				error={transit.error}
 			/>
+		{:else if page === 'gnss' && gnss.enabled}
+			<GnssBoard {gnss} vertical={side} />
 		{:else if page === 'camera' && config?.cameras?.length}
 			<CameraBoard cameras={config.cameras} active={page === 'camera'} vertical={side} />
 		{:else if page === 'env'}
