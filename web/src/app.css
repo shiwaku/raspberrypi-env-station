@@ -137,7 +137,7 @@ body {
 }
 /* 拠点の地図では右下（天気の帯の上）に出す */
 .offices-map .maplibregl-ctrl-bottom-right .maplibregl-ctrl.maplibregl-ctrl-attrib {
-	margin: 0 12px 112px 0 !important;
+	margin: 0 12px var(--strip-pad, 112px) 0 !important;
 	border-radius: 6px;
 }
 .maplibregl-ctrl-attrib a {

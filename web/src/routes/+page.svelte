@@ -260,7 +260,11 @@
 		}
 	]);
 
-	const GRID = 'grid grid-cols-[150px_1fr_100px_270px_220px] items-center px-9';
+	// ?layout=side：地図を左半分に、表示板を右半分に出す（見比べ用）
+	const side = new URLSearchParams(location.search).get('layout') === 'side';
+	const GRID = side
+		? 'grid grid-cols-[110px_1fr_70px_250px_220px] items-center px-6'
+		: 'grid grid-cols-[150px_1fr_100px_270px_220px] items-center px-9';
 </script>
 
 <svelte:window bind:innerWidth bind:innerHeight />
@@ -271,15 +275,8 @@
 	style:height="{H}px"
 	style:transform="scale({scale})"
 >
-	<!-- 上：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
-	<section class="card absolute top-4 right-4 left-4 h-[566px]">
-		{#if config}
-			<OfficesMap offices={config.offices} {scale} weather={weather.offices} />
-		{/if}
-		<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->
-		<div
-			class="pointer-events-none absolute top-4 right-4 flex flex-col items-end rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
-		>
+	{#snippet clock()}
+		<div class="flex flex-col items-end">
 			<div class="flex items-baseline gap-4">
 				<span class="text-[30px] font-medium text-fg">{date}</span>
 				<time class="text-[64px] leading-none font-bold tabular-nums text-brand">{time}</time>
@@ -293,16 +290,40 @@
 				>
 			{/if}
 		</div>
+	{/snippet}
+
+	<!-- 上（?layout=side のときは左）：拠点をまとめた 1 枚の地図と、拠点ごとの天気予報 -->
+	<section class="card absolute top-4 left-4 {side ? 'bottom-4 w-[952px]' : 'right-4 h-[566px]'}">
+		{#if config}
+			<OfficesMap offices={config.offices} {scale} weather={weather.offices} stack={side} />
+		{/if}
+		{#if !side}
+			<!-- いまの日付と時刻（地図の右上。いちばん目立つところ） -->
+			<div
+				class="pointer-events-none absolute top-4 right-4 rounded-[12px] bg-plate/95 px-6 py-2 shadow-[0_2px_8px_rgb(0_40_60/0.2)]"
+			>
+				{@render clock()}
+			</div>
+		{/if}
 	</section>
 
-	<!-- 下：ページを切り替える表示板 -->
-	<section class="card absolute right-4 bottom-4 left-4 flex h-[468px] flex-col">
+	{#if side}
+		<!-- 左右に分けるときは、日付と時刻を右の上に出す -->
+		<section class="card absolute top-4 right-4 left-[984px] flex h-[104px] items-center justify-end px-8">
+			{@render clock()}
+		</section>
+	{/if}
+
+	<!-- 下（?layout=side のときは右）：ページを切り替える表示板 -->
+	<section
+		class="card absolute right-4 bottom-4 flex flex-col {side ? 'top-[136px] left-[984px]' : 'left-4 h-[468px]'}"
+	>
 		<header class="flex items-center justify-between border-b border-rule px-8 py-2">
 			<!-- 見出しと、何を出しているかの説明 -->
-			<h1 class="m-0 flex items-baseline gap-5 text-[38px] font-bold text-brand">
-				{PAGE_TITLE[page].title}<small class="text-[22px] font-normal text-muted"
-					>{PAGE_TITLE[page].note}</small
-				>
+			<h1 class="m-0 flex items-baseline gap-5 font-bold whitespace-nowrap text-brand {side ? 'text-[32px]' : 'text-[38px]'}">
+				{PAGE_TITLE[page].title}{#if !side}<small class="text-[22px] font-normal text-muted"
+						>{PAGE_TITLE[page].note}</small
+					>{/if}
 			</h1>
 			<div class="flex items-center gap-6">
 				{#if pages.length > 1}
@@ -311,7 +332,7 @@
 						{#each pages as p (p)}
 							<button
 								type="button"
-								class="cursor-pointer rounded-full px-6 py-1.5 text-[24px] font-medium {p === page
+								class="cursor-pointer rounded-full px-6 py-1.5 text-[24px] font-medium whitespace-nowrap {p === page
 									? 'bg-brand text-white'
 									: 'text-muted hover:bg-plate'}"
 								aria-pressed={p === page}
@@ -333,11 +354,12 @@
 				sources={transit.sources}
 				contact={transit.contact}
 				focusLabel={transit.focus_label ?? ''}
+				vertical={side}
 				error={transit.error}
 			/>
 		{:else if page === 'env'}
-		<div class="grid min-h-0 flex-1 grid-cols-[1fr_820px]">
-			<div class="flex flex-col border-r border-rule">
+		<div class="grid min-h-0 flex-1 {side ? 'grid-rows-[auto_minmax(0,1fr)]' : 'grid-cols-[1fr_820px]'}">
+			<div class="flex flex-col border-rule {side ? 'border-b' : 'border-r'}">
 				<div class="{GRID} bg-head py-1.5 text-[22px] font-medium text-muted">
 					<span>項目</span><span class="text-right">現在</span><span></span><span class="pl-9"
 						>状態</span
@@ -369,7 +391,7 @@
 				{/each}
 			</div>
 
-			<div class="flex flex-col px-9 pt-[22px] pb-[18px]">
+			<div class="flex min-h-0 flex-col px-9 pt-[22px] pb-[18px]">
 				<div class="mb-3 flex justify-between text-[24px] font-medium text-muted">
 					<span>CO₂　過去24時間（ppm）</span>
 					<span
@@ -386,7 +408,7 @@
 		{#if airports.length}
 			<!-- 地図を作り直さないよう、隠れているあいだも置いたままにする -->
 			<div class="absolute inset-0 flex flex-col bg-plate" class:invisible={page !== 'airport'}>
-				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} />
+				<AirportBoard lives={airports} active={page === 'airport'} {now} {scale} vertical={side} />
 			</div>
 		{/if}
 		</div>

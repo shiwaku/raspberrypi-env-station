@@ -9,12 +9,15 @@
 		lives,
 		active,
 		now,
-		scale = 1
+		scale = 1,
+		vertical = false
 	}: {
 		lives: AirportLive[];
 		active: boolean;
 		now: number;
 		scale?: number;
+		/** 空港を左右でなく上下に並べる（表示板が縦長のとき） */
+		vertical?: boolean;
 	} = $props();
 
 	/** いちばん近くで着陸に向かっている機体 */
@@ -31,11 +34,15 @@
 </script>
 
 <div class="flex min-h-0 flex-1 flex-col">
-	<div class="grid min-h-0 flex-1" style:grid-template-columns="repeat({lives.length}, 1fr)">
+	<div
+		class="grid min-h-0 flex-1"
+		style:grid-template-columns={vertical ? '1fr' : `repeat(${lives.length}, 1fr)`}
+		style:grid-template-rows={vertical ? `repeat(${lives.length}, 1fr)` : undefined}
+	>
 		{#each lives as live (live.airport.code)}
 			{@const stale = live.stale(now)}
 			<div
-				class="grid min-h-0 grid-cols-[480px_1fr] overflow-hidden border-r border-rule last:border-r-0"
+				class="grid min-h-0 grid-cols-[480px_1fr] overflow-hidden border-rule {vertical ? 'border-b last:border-b-0' : 'border-r last:border-r-0'}"
 			>
 				<div class="relative min-h-0 border-r border-rule">
 					<AirportMap {live} {active} {scale} />

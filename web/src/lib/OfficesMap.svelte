@@ -21,10 +21,13 @@
 	let {
 		offices,
 		scale = 1,
-		weather = {}
+		weather = {},
+		stack = false
 	}: {
 		offices: Office[];
 		scale?: number;
+		/** 気象の帯を左右に並べず、上下に重ねる（地図を左半分に出すとき） */
+		stack?: boolean;
 		/** 拠点名ごとの気象。null・無しの拠点は帯を出さない */
 		weather?: Record<string, OfficeWeather | null>;
 	} = $props();
@@ -91,7 +94,7 @@
 	});
 
 	// 気象の帯が出ているときは、拠点の印が帯に隠れないようにする
-	let bottomPad = $derived(strips.length ? STRIP_H : 0);
+	let bottomPad = $derived(strips.length ? (stack ? strips.length : 1) * STRIP_H : 0);
 
 	/** 全部の拠点が見える位置（拠点が 1 つならその拠点の縮尺） */
 	function overview(animate: boolean) {
@@ -226,7 +229,7 @@
 </script>
 
 <div class="relative h-full w-full overflow-hidden bg-ink">
-	<div bind:this={container} class="offices-map h-full w-full"></div>
+	<div bind:this={container} class="offices-map h-full w-full" style:--strip-pad="{bottomPad + 12}px"></div>
 
 	<!-- 背景地図の切り替え（拡大・縮小のボタンの右） -->
 	<div class="absolute top-4 left-[84px] flex overflow-hidden rounded-[10px] bg-plate shadow-[0_2px_8px_rgb(0_40_60/0.2)]" role="group" aria-label="背景地図">
@@ -287,11 +290,11 @@
 	</div>
 
 	{#if strips.length}
-		<!-- 気象の帯：拠点ごとに左右に並べる -->
+		<!-- 気象の帯：拠点ごとに左右に並べる（stack のときは上下に重ねる） -->
 		<div
 			class="absolute inset-x-0 bottom-0 grid gap-px border-t border-rule bg-rule"
-			style:height="{STRIP_H}px"
-			style:grid-template-columns="repeat({strips.length}, 1fr)"
+			style:height="{bottomPad}px"
+			style:grid-template-columns={stack ? '1fr' : `repeat(${strips.length}, 1fr)`}
 		>
 			{#each strips as s (s.name)}
 				<WeatherStrip name={s.name} weather={s.weather} />
