@@ -16,8 +16,24 @@ export const COUNT_RADIUS_KM = 50;
 const RUNWAY_WINDOW_MS = 15 * 60_000;
 /** 航跡を残す時間（ms） */
 const TRAIL_MS = 10 * 60_000;
-/** env-dashboard がこれより長く取れていなければ「受信なし」にする（ms） */
-const STALE_MS = 3 * 60_000;
+/** サーバーが ADS-B を取り直す間隔（秒）の既定。/api/aircraft が返さないときに使う */
+export const DEFAULT_INTERVAL_S = 30;
+
+/**
+ * env-dashboard からこれより長く新しい値が届かなければ「受信なし」にする（ms）。
+ * 取り直す間隔の 2 回分に 1 分足す。短い間隔でも 3 分は待つ
+ */
+export function staleMs(intervalS: number): number {
+	return Math.max(3 * 60_000, 2 * intervalS * 1000 + 60_000);
+}
+
+/**
+ * 画面が env-dashboard に問い合わせる間隔（ms）。サーバーより速く聞いても意味がないので
+ * 間隔に合わせるが、長い間隔でも 30 秒ごとには聞いて、新しい値をすぐ出す
+ */
+export function pollMs(intervalS: number): number {
+	return Math.min(30_000, Math.max(10_000, intervalS * 1000));
+}
 
 export type Row = Aircraft & { phase: Phase; dist: number };
 
@@ -27,6 +43,8 @@ export type Row = Aircraft & { phase: Phase; dist: number };
  */
 export class AirportLive {
 	readonly airport: Airport;
+	/** サーバーが取り直す間隔（秒） */
+	readonly intervalS: number;
 	data = $state<AircraftResponse | null>(null);
 	/** 画面から env-dashboard に届かなかったときの理由 */
 	error = $state<string | null>(null);
@@ -37,8 +55,9 @@ export class AirportLive {
 	/** 機体ごとの、最後に推定した滑走路の使い方。作り直して代入するので raw でよい */
 	private runwayUses = $state.raw(new Map<string, { use: RunwayUse; at: number }>());
 
-	constructor(airport: Airport) {
+	constructor(airport: Airport, intervalS = DEFAULT_INTERVAL_S) {
 		this.airport = airport;
+		this.intervalS = intervalS;
 	}
 
 	/** 範囲内の機体と、空港との関係 */
@@ -73,7 +92,7 @@ export class AirportLive {
 	/** env-dashboard が最近取れているか */
 	stale(now: number): boolean {
 		const at = this.data?.fetchedAt;
-		return this.error !== null || at == null || now - at > STALE_MS;
+		return this.error !== null || at == null || now - at > staleMs(this.intervalS);
 	}
 
 	async poll(): Promise<void> {

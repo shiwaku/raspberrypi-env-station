@@ -3,7 +3,7 @@
 	import { isAirportCode, AIRPORTS } from '#lib/airport/airports.ts';
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
 	import CameraBoard from '#lib/CameraBoard.svelte';
-	import { AirportLive } from '#lib/airport/live.svelte.ts';
+	import { AirportLive, DEFAULT_INTERVAL_S, pollMs } from '#lib/airport/live.svelte.ts';
 	import {
 		fetchAircraftIndex,
 		fetchConfig,
@@ -43,7 +43,6 @@
 	const PAGE_MS = 20_000; // 表示板のページを切り替える間隔
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
-	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
 	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
 	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
 	const BASE_W = 1920;
@@ -198,11 +197,18 @@
 	}
 
 	onMount(() => {
+		let aircraftTimer: ReturnType<typeof setInterval> | undefined;
+		let unmounted = false;
 		fetchAircraftIndex()
 			.then((idx) => {
-				if (!idx.enabled) return;
-				airports = idx.airports.filter(isAirportCode).map((c) => new AirportLive(AIRPORTS[c]));
+				if (!idx.enabled || unmounted) return;
+				// サーバーが取り直す間隔に合わせて、問い合わせの間隔と「受信なし」の判定を変える
+				const intervalS = idx.interval_s ?? DEFAULT_INTERVAL_S;
+				airports = idx.airports
+					.filter(isAirportCode)
+					.map((c) => new AirportLive(AIRPORTS[c], intervalS));
 				refreshAircraft();
+				aircraftTimer = setInterval(refreshAircraft, pollMs(intervalS));
 			})
 			.catch((e) => (error = String(e)));
 		fetchConfig()
@@ -219,12 +225,13 @@
 			setInterval(refreshSeries, SERIES_INTERVAL_MS),
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
 			setInterval(refreshQzss, QZSS_INTERVAL_MS),
-			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
 		schedulePage(PAGE_MS);
 		return () => {
+			unmounted = true;
 			timers.forEach(clearInterval);
+			clearInterval(aircraftTimer);
 			clearTimeout(pageTimer);
 		};
 	});

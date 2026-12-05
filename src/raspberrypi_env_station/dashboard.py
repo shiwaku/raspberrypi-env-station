@@ -151,10 +151,14 @@ def weather_body(config: Config, cache: WeatherCache | None) -> dict[str, Any]:
 
 
 def aircraft_index(cache: AircraftCache | None) -> dict[str, Any]:
-    """機体を取っている空港の一覧。設定が無ければ enabled: false。"""
+    """機体を取っている空港の一覧と取り直す間隔（秒）。設定が無ければ enabled: false。"""
     if cache is None or not cache.config.enabled:
         return {"enabled": False}
-    return {"enabled": True, "airports": list(cache.config.airports)}
+    return {
+        "enabled": True,
+        "airports": list(cache.config.airports),
+        "interval_s": cache.config.interval_s,
+    }
 
 
 def make_weather(config: Config) -> WeatherCache | None:
