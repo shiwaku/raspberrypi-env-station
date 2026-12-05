@@ -11,7 +11,9 @@ export const OVERLAYS = [
 export type OverlayId = (typeof OVERLAYS)[number]['id'];
 
 const BASE = 'https://www.jma.go.jp/bosai/jmatile/data';
-const ATTRIBUTION = '<a href="https://www.jma.go.jp/bosai/" target="_blank">気象庁</a>';
+// 気象庁ホームページの利用規約（公共データ利用規約 第1.0版）に合わせた出典。半透明にして重ねているので「加工して作成」と書く
+const ATTRIBUTION =
+	'出典：<a href="https://www.jma.go.jp/bosai/nowc/" target="_blank">気象庁ホームページ</a>（雨雲の動き・今後の雪）を加工して作成';
 
 const SPEC: Record<Exclude<OverlayId, 'none'>, { kind: string; times: string; element: string; label: string }> = {
 	// 高解像度降水ナウキャスト（5 分ごと、250m）
@@ -52,12 +54,16 @@ export async function applyOverlay(map: MapLibreMap, id: OverlayId): Promise<Ove
 	const t = times.find((x) => x.basetime === x.validtime && x.elements.includes(spec.element));
 	if (!t) throw new Error('気象庁のデータがまだありません');
 	const tiles = [`${BASE}/${spec.kind}/${t.basetime}/none/${t.validtime}/surf/${spec.element}/{z}/{x}/{y}.png`];
+	const info = { label: spec.label, time: parseTime(t.validtime) };
+	// 時刻が変わっていなければ、重ねてあるタイルをそのまま使う（同じタイルを読み直さない）
+	const current = map.getSource(SOURCE) as { tiles?: string[] } | undefined;
+	if (current?.tiles?.[0] === tiles[0] && map.getLayer(SOURCE)) return info;
 	remove(map);
 	// 気象庁のタイルはズーム 5 以下だと空なので、tileSize を 128 と小さく見せて、
 	// 日本全体を見ているときも 1 段細かい（ズーム 6 以上の）タイルを読ませる
 	map.addSource(SOURCE, { type: 'raster', tiles, tileSize: 128, minzoom: 6, maxzoom: 10, attribution: ATTRIBUTION });
 	map.addLayer({ id: SOURCE, type: 'raster', source: SOURCE, paint: { 'raster-opacity': 0.75 } });
-	return { label: spec.label, time: parseTime(t.validtime) };
+	return info;
 }
 
 function remove(map: MapLibreMap) {
