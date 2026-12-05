@@ -156,7 +156,7 @@
 			const label = document.createElement('button');
 			label.type = 'button';
 			label.className = 'office-pin office-pin-label';
-			label.textContent = o.name;
+			label.textContent = o.title || o.name; // 札は正式な名前（札幌本社 など）。無ければ name
 			if (o.label) {
 				const small = document.createElement('small');
 				small.textContent = o.label;

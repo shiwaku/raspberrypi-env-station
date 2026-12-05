@@ -20,7 +20,7 @@ port = 8080
 [[dashboard.offices]]
 name = "札幌"
 label = "SAPPORO"
-title = "札幌本社"                     # 印を押したときに出す名前と住所
+title = "札幌本社"                     # 地図の札と、印を押したときに出す名前と住所
 address = "北海道札幌市中央区大通西8丁目1-8 F-60 3F"
 latitude = 43.0589   # 札幌本社（大通西8丁目1-8）
 longitude = 141.3452

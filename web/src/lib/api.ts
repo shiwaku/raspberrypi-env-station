@@ -11,7 +11,7 @@ export interface Station {
 export interface Office {
 	name: string;
 	label: string;
-	/** 印を押したときに出す正式な名前。空なら name */
+	/** 地図の札と吹き出しに出す正式な名前。空なら name */
 	title: string;
 	/** 印を押したときに出す住所 */
 	address: string;

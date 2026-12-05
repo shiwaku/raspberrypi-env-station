@@ -34,7 +34,7 @@ class Office:
     latitude: float
     longitude: float
     label: str = ""  # 地図の札に添える英字（SAPPORO など）
-    title: str = ""  # 印を押したときに出す正式な名前（札幌本社 など）。空なら name
+    title: str = ""  # 地図の札と吹き出しに出す正式な名前（札幌本社 など）。空なら name
     address: str = ""  # 印を押したときに出す住所
     # MapLibre のズーム。512px のタイルが基準なので、地理院タイル（256px）のズームより 1 小さい
     zoom: float = 12
