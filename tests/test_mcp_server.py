@@ -205,3 +205,45 @@ def test_thin_keeps_ends():
     out = thin(pts, 10)
     assert len(out) == 10 and out[0] == 0 and out[-1] == 99
     assert thin(pts[:5], 10) == pts[:5]
+
+
+def test_qzss_and_gnss_disabled(url, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)  # data/gnss/status.json が無い場所
+    assert call(url, "qzss") == (
+        False,
+        {"enabled": False, "note": "config.toml に [qzss] の設定がない"},
+    )
+    assert call(url, "gnss") == (
+        False,
+        {"enabled": False, "note": "gnss-relay が受信のようすを書いていない"},
+    )
+
+
+def test_gnss_counts_by_system(url, tmp_path, monkeypatch):
+    monkeypatch.chdir(tmp_path)
+    status = tmp_path / "data" / "gnss" / "status.json"
+    status.parent.mkdir(parents=True)
+    sat = {"elevation": 40, "azimuth": 120}
+    body = {
+        "updated": "2026-12-05T21:00:00+09:00",
+        # 架空の位置（東京駅）
+        "fix": {"quality": 1, "label": "単独測位", "latitude": 35.681, "longitude": 139.767},
+        "satellites": [
+            {**sat, "system": "GPS", "id": "G05", "prn": 5, "snr": 40, "used": True},
+            {**sat, "system": "GPS", "id": "G07", "prn": 7, "snr": None, "used": False},
+            {**sat, "system": "QZSS", "id": "J02", "prn": 194, "snr": 45, "used": True},
+            {**sat, "system": "Galileo", "id": "E11", "prn": 11, "snr": 30, "used": False},
+        ],
+    }
+    status.write_text(json.dumps(body), encoding="utf-8")
+
+    err, out = call(url, "gnss")
+    assert not err
+    assert out["stale"] is False
+    assert out["fix"]["latitude"] == 35.681
+    assert out["counts"] == {"visible": 4, "tracked": 3, "used": 2}
+    assert out["systems"]["GPS"] == {"tracked": 1, "used": 1, "ids": ["G05", "G07"]}
+    assert out["systems"]["QZSS"]["ids"] == ["J02"]
+    assert "satellites" not in out
+    _, full = call(url, "gnss", include_satellites=True)
+    assert len(full["satellites"]) == 4
