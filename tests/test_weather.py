@@ -88,6 +88,7 @@ def test_summarize_picks_current_and_upcoming():
     # 夕方になると、降水確率と最高気温は次の時間帯に進む
     later = summarize(f, w, at("19:00"))
     assert later["pop"]["label"] == "１８時から００時まで"
+    assert s["pop_blocks"][0]["date"] == "11/23" and s["pop_blocks"][2]["date"] == "11/24"
     # 今日の 12〜18 時が終わったら、今夜の分から
     assert [(b["day"], b["start"]) for b in later["pop_blocks"]][:2] == [("今日", 18), ("明日", 0)]
     assert later["high"]["label"] == "明日日中"

@@ -66,7 +66,7 @@ railways = [
   "odpt.Railway:TokyoMetro.Namboku",
   "odpt.Railway:TokyoMetro.Fukutoshin",
 ]
-# いつも上に出す路線と、その見出し。ほかの路線は乱れているときだけ 1 行ずつ出し、平常ならまとめる
+# 上に大きく出す路線と、その見出し。ほかの路線は下に 2 列で小さく並べる
 # 御茶ノ水駅に関係する路線：丸ノ内線（御茶ノ水）と千代田線（新御茶ノ水）
 # JR の中央線・総武線は ODPT で社内表示に使えるデータがないので出せない
 focus_railways = [

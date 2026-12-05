@@ -42,12 +42,20 @@
 			rows: upcoming(flights, from, to, ROWS).map(flightRow)
 		}))
 	);
-	// 最寄り駅の路線（focus）はいつも出す。ほかの路線は乱れているものだけ出し、平常の路線はまとめる
-	const OTHER_ROWS = 2; // ほかの路線を 1 行ずつ出す数（表示板に収まるだけ）
+	// 最寄り駅の路線（focus）は上に大きく、ほかの路線は下に 2 列で小さく並べる
 	let focusRows = $derived(trains.filter((t) => t.focus).map(trainRow));
-	let otherTrains = $derived(trains.filter((t) => !t.focus));
-	let otherBad = $derived(otherTrains.filter((t) => t.status).map(trainRow));
-	let shownBad = $derived(otherBad.slice(0, OTHER_ROWS));
+	let otherRows = $derived(trains.filter((t) => !t.focus).map(trainRow));
+	// 小さい欄に収まるよう、状況を短くする（一部列車遅延 → 遅延 など）
+	const short = (status: string) =>
+		/見合わせ/.test(status)
+			? '見合わせ'
+			: /運休/.test(status)
+				? '運休'
+				: /遅/.test(status)
+					? '遅延'
+					: status.length > 4
+						? '乱れ'
+						: status;
 	let updated = $derived(time(dataTime(flights, trains)));
 
 	const FGRID = 'grid grid-cols-[170px_120px_120px_100px_1fr] items-center';
@@ -61,41 +69,29 @@
 		<!-- 左に地下鉄、右に飛行機の路線ごとの表 -->
 		{#if trains.length}
 			<div class="flex min-h-0 flex-col overflow-hidden border-r border-rule px-7 pt-3">
-				<div class="text-[30px] leading-[1.4] font-bold text-brand">東京の地下鉄の運行</div>
-				{#snippet trainLine(row: { name: string; status: string; tone: Tone }, big: boolean)}
-					<div
-						class="flex shrink-0 items-center justify-between border-b border-rule px-2 {big
-							? 'h-12 text-[34px] font-medium'
-							: 'h-11 text-[28px]'}"
-					>
-						<span class="truncate">{row.name}</span>
-						<span class="shrink-0 pl-4 {TONE[row.tone]}">{row.status}</span>
-					</div>
-				{/snippet}
+				<div class="text-[28px] leading-[1.3] font-bold text-brand">東京の地下鉄の運行</div>
 				{#if focusRows.length}
 					<!-- 最寄り駅の路線：いつも出す -->
 					<div class="mt-1 bg-head px-2 py-0.5 text-[20px] font-medium text-brand">
 						{focusLabel || '近くの駅'}の路線
 					</div>
 					{#each focusRows as row (row.name)}
-						{@render trainLine(row, true)}
+						<div class="flex h-10 shrink-0 items-center justify-between border-b border-rule px-2 text-[32px] font-medium">
+							<span class="truncate">{row.name}</span>
+							<span class="shrink-0 pl-4 {TONE[row.tone]}">{row.status}</span>
+						</div>
 					{/each}
 				{/if}
-				{#if otherTrains.length}
-					<!-- ほかの路線：乱れているものだけ 1 行ずつ、平常の路線はまとめて 1 行 -->
-					{#each shownBad as row (row.name)}
-						{@render trainLine(row, false)}
-					{/each}
-					{#if otherBad.length > shownBad.length}
-						<div class="flex h-11 shrink-0 items-center justify-between border-b border-rule px-2 text-[28px]">
-							<span>ほかの {otherBad.length - shownBad.length} 路線</span><span class="text-warn">乱れあり</span>
-						</div>
-					{:else if otherTrains.length > otherBad.length}
-						<div class="flex h-11 shrink-0 items-center justify-between border-b border-rule px-2 text-[28px]">
-							<span>{focusRows.length || otherBad.length ? 'ほかの ' : ''}{otherTrains.length - otherBad.length} 路線</span>
-							<span class="text-ok">{otherBad.length ? '平常' : 'すべて平常'}</span>
-						</div>
-					{/if}
+				{#if otherRows.length}
+					<!-- ほかの路線：2 列で小さく -->
+					<div class="mt-1 grid grid-cols-2 gap-x-4">
+						{#each otherRows as row (row.name)}
+							<div class="flex h-[34px] items-center justify-between border-b border-rule px-2 text-[22px]">
+								<span class="truncate">{row.name}</span>
+								<span class="shrink-0 pl-2 {TONE[row.tone]}">{row.tone === 'green' ? row.status : short(row.status)}</span>
+							</div>
+						{/each}
+					</div>
 				{/if}
 			</div>
 		{/if}

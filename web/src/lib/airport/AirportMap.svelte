@@ -114,9 +114,13 @@
 		return () => clearInterval(timer);
 	});
 
+	// 地図に出す範囲（空港の中心から半径 km）。空港と滑走路が見えるよう、数える範囲（50km）より寄せる
+	const VIEW_KM = 18;
+
 	onMount(() => {
 		const ring = circle(live.airport.center, COUNT_RADIUS_KM);
-		const bounds = ring.reduce((b, p) => b.extend(p), new LngLatBounds(ring[0], ring[0]));
+		const view = circle(live.airport.center, VIEW_KM);
+		const bounds = view.reduce((b, p) => b.extend(p), new LngLatBounds(view[0], view[0]));
 		const m = (map = new MapLibreMap({
 			container,
 			bounds,

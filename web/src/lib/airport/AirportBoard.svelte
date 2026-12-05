@@ -86,6 +86,6 @@
 	</div>
 	<div class="shrink-0 truncate border-t border-rule px-8 py-1.5 text-[16px] text-muted">
 		航空機：{sources} の ADS-B 受信データ（adsb.lol は ODbL）　滑走路：© OpenStreetMap
-		contributors　{updated} 時点　円は半径{COUNT_RADIUS_KM}km。着陸・離陸と運用は推定で、公式の情報ではありません
+		contributors　{updated} 時点　地図は空港のまわり約 18km、機数は半径{COUNT_RADIUS_KM}km の中。着陸・離陸と運用は推定で、公式の情報ではありません
 	</div>
 </div>

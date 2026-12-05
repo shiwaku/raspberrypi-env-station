@@ -84,7 +84,7 @@ export interface OfficeWeather {
 	pop: { value: number; label: string } | null;
 	/** 午前（6〜12 時）・午後（12〜18 時）の降水確率。過ぎた時間帯は null */
 	/** 6 時間ごとの降水確率のうち、まだ終わっていない時間帯（明日の 24 時まで）。end の 24 は翌日 0 時 */
-	pop_blocks?: { day: string; start: number; end: number; value: number }[];
+	pop_blocks?: { day: string; date: string; start: number; end: number; value: number }[];
 	high: { value: number; label: string } | null;
 	low: { value: number; label: string } | null;
 	forecast_time?: string | null;

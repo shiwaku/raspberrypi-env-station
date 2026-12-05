@@ -148,7 +148,8 @@ def _level(name: str) -> str:
 def pop_blocks(pops: list[dict], now: datetime) -> list[dict]:
     """6 時間ごとの降水確率のうち、まだ終わっていない時間帯（電文にあるのは明日の 24 時まで）。
 
-    day は 今日・明日（それより先は「12月7日」の形）、start・end は時（end の 24 は翌日の 0 時）。
+    day は 今日・明日（それより先は「12月7日」の形）、date は「12/5」の形、
+    start・end は時（end の 24 は翌日の 0 時）。
     """
     out = []
     for p in pops:
@@ -164,6 +165,7 @@ def pop_blocks(pops: list[dict], now: datetime) -> list[dict]:
                 else "明日"
                 if day == today + timedelta(days=1)
                 else f"{day.month}月{day.day}日",
+                "date": f"{day.month}/{day.day}",
                 "start": start.hour,
                 "end": 24 if end.date() > day and end.hour == 0 else end.hour,
                 "value": p["value"],
