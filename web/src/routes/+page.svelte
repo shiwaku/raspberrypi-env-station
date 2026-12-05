@@ -71,6 +71,24 @@
 		...(airports.length ? (['airport'] as const) : [])
 	]);
 	let page = $derived(pages[pageIndex % pages.length]!);
+	// ページごとの見出し・説明・右上の名前
+	let PAGE_TITLE = $derived<Record<Page, { title: string; note: string; tab: string }>>({
+		env: {
+			title: `${config?.station?.name ?? ''}${config?.station?.name ? 'の' : ''}室内の空気`,
+			note: 'センサーで測った CO₂・室温・湿度',
+			tab: '室内'
+		},
+		transit: {
+			title: '飛行機と地下鉄の運行状況',
+			note: 'これから出る便と、地下鉄の遅れ',
+			tab: '運行'
+		},
+		airport: {
+			title: '空港のまわりを飛ぶ飛行機',
+			note: 'いま飛んでいる機体の位置',
+			tab: '空港'
+		}
+	});
 	$effect(() => {
 		const i = pages.indexOf(startPage as Page);
 		if (i > 0) {
@@ -221,23 +239,22 @@
 		class="led-grain absolute inset-x-0 bottom-0 flex h-[580px] flex-col border-t-[6px] border-[#1d1d1d] bg-ink"
 	>
 		<header class="flex items-center justify-between border-b-[3px] border-rule bg-plate px-9 py-3.5">
-			<h1 class="m-0 text-[40px] font-normal tracking-[0.12em]">
-				{#if page === 'env'}
-					{config?.station?.name ?? ''}{config?.station?.name ? '　' : ''}室内環境<small
-						class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">INDOOR</small
-					>
-				{:else if page === 'transit'}
-					運行状況<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">TRANSIT</small>
-				{:else}
-					空港周辺<small class="ml-[18px] text-[24px] tracking-[0.1em] text-led-dim">AIRPORTS</small>
-				{/if}
+			<!-- 見出しと、何を出しているかの説明 -->
+			<h1 class="m-0 flex items-baseline gap-[18px] text-[40px] font-normal tracking-[0.12em]">
+				{PAGE_TITLE[page].title}<small class="text-[24px] tracking-[0.06em] text-led-dim"
+					>{PAGE_TITLE[page].note}</small
+				>
 			</h1>
 			<div class="flex items-baseline gap-[22px]">
 				{#if pages.length > 1}
-					<!-- いまどのページか（発車標の「1/2」のような印） -->
-					<span class="flex gap-2 self-center" aria-hidden="true">
+					<!-- ページの一覧。いま出しているページを光らせる -->
+					<span class="flex gap-1.5 self-center" aria-hidden="true">
 						{#each pages as p (p)}
-							<span class="size-3.5 {p === page ? 'bg-led-amber' : 'bg-off'}"></span>
+							<span
+								class="px-2.5 py-0.5 text-[22px] tracking-[0.1em] {p === page
+									? 'bg-led-amber text-black'
+									: 'bg-off text-led-dim'}">{PAGE_TITLE[p].tab}</span
+							>
 						{/each}
 					</span>
 				{/if}

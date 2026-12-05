@@ -18,7 +18,8 @@
 
 <div class="grid h-full min-w-0 grid-cols-[104px_250px_178px_150px_1fr] bg-ink/92">
 	<div class="flex flex-col items-center justify-center gap-1 border-r-2 border-[#1d1d1d] bg-plate">
-		<b class="text-[34px] leading-none font-normal tracking-[0.12em] text-led-amber">{name}</b>
+		<b class="text-[30px] leading-none font-normal tracking-[0.12em] text-led-amber">{name}</b>
+		<span class="text-[17px] leading-none tracking-[0.08em]">天気予報</span>
 		<!-- 出典と発表時刻 -->
 		<span class="font-sans text-[14px] whitespace-nowrap text-led-dim">気象庁 {hhmm(weather.forecast_time)}</span>
 	</div>

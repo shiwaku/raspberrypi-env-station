@@ -36,7 +36,7 @@
 	let tables = $derived(
 		routes.map(([from, to]) => ({
 			key: `${from}-${to}`,
-			title: `${name(from)} → ${name(to)}`,
+			title: `✈ ${name(from)} → ${name(to)} の便`,
 			rows: upcoming(flights, from, to, ROWS).map(flightRow)
 		}))
 	);
@@ -72,7 +72,7 @@
 		{/each}
 		{#if trains.length}
 			<div class="flex min-h-0 flex-col overflow-hidden px-7 pt-2">
-				<div class="text-[34px] leading-[1.3] tracking-[0.12em]">東京の地下鉄</div>
+				<div class="text-[34px] leading-[1.3] tracking-[0.12em]">東京の地下鉄の運行</div>
 				<div class="mt-1 flex justify-between bg-[#1b1b1b] px-2 py-1 text-[22px] tracking-[0.16em] text-[#c8c8c2]">
 					<span>路線</span><span>運行</span>
 				</div>
