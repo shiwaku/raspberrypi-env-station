@@ -4,7 +4,8 @@
 	import AirportBoard from '#lib/airport/AirportBoard.svelte';
 	import CameraBoard from '#lib/CameraBoard.svelte';
 	import GnssBoard from '#lib/GnssBoard.svelte';
-	import { AirportLive } from '#lib/airport/live.svelte.ts';
+	import { AirportLive, DEFAULT_INTERVAL_S, pollMs } from '#lib/airport/live.svelte.ts';
+	import { airportNotices } from '#lib/airport/notices.ts';
 	import {
 		fetchAircraftIndex,
 		fetchConfig,
@@ -47,7 +48,6 @@
 	const WEATHER_INTERVAL_MS = 2 * 60_000; // サーバー側が気象庁のフィードを 2 分ごとに見る
 	const QZSS_INTERVAL_MS = 30_000; // 災危通報は届いたらすぐ出したいので短め（手元のファイルを読むだけ）
 	const GNSS_INTERVAL_MS = 10_000; // 衛星の様子（受信機の要約は 5 秒ごとに書かれる）
-	const AIRCRAFT_INTERVAL_MS = 30_000; // サーバー側が ADS-B を 30 秒ごと（既定）に取り直す
 	// 画面は 1920×1080 を基準に組み、ウィンドウに合わせて拡大・縮小する。
 	// ウィンドウの縦横比が 16:9 と違うときは、余る向きに広げて画面いっぱいに出す（地図が伸びる）
 	const BASE_W = 1920;
@@ -160,7 +160,16 @@
 		...buildNotices(latest, stale, error),
 		...(transit.enabled
 			? transitNotices(transit.flights, transit.trains, transit.airports, transit.routes)
-			: [])
+			: []),
+		...airportNotices(
+			airports.map((a) => ({
+				name: a.airport.name,
+				polled: a.polled,
+				stale: a.stale(now),
+				flow: a.flowTrack
+			})),
+			now
+		)
 	]);
 
 	async function refreshWeather() {
@@ -217,11 +226,18 @@
 	}
 
 	onMount(() => {
+		let aircraftTimer: ReturnType<typeof setInterval> | undefined;
+		let unmounted = false;
 		fetchAircraftIndex()
 			.then((idx) => {
-				if (!idx.enabled) return;
-				airports = idx.airports.filter(isAirportCode).map((c) => new AirportLive(AIRPORTS[c]));
+				if (!idx.enabled || unmounted) return;
+				// サーバーが取り直す間隔に合わせて、問い合わせの間隔と「受信なし」の判定を変える
+				const intervalS = idx.interval_s ?? DEFAULT_INTERVAL_S;
+				airports = idx.airports
+					.filter(isAirportCode)
+					.map((c) => new AirportLive(AIRPORTS[c], intervalS));
 				refreshAircraft();
+				aircraftTimer = setInterval(refreshAircraft, pollMs(intervalS));
 			})
 			.catch((e) => (error = String(e)));
 		fetchConfig()
@@ -240,12 +256,13 @@
 			setInterval(refreshTransit, TRANSIT_INTERVAL_MS),
 			setInterval(refreshQzss, QZSS_INTERVAL_MS),
 			setInterval(refreshGnss, GNSS_INTERVAL_MS),
-			setInterval(refreshAircraft, AIRCRAFT_INTERVAL_MS),
 			setInterval(() => (now = Date.now()), 1000)
 		];
 		schedulePage(PAGE_MS);
 		return () => {
+			unmounted = true;
 			timers.forEach(clearInterval);
+			clearInterval(aircraftTimer);
 			clearTimeout(pageTimer);
 		};
 	});

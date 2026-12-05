@@ -153,7 +153,10 @@ export type Gnss =
 	| { enabled: false }
 	| { enabled: true; stale: boolean; updated?: string; fix: GnssFix | null; satellites: GnssSatellite[] };
 
-export type AircraftIndex = { enabled: false } | { enabled: true; airports: string[] };
+/** interval_s はサーバーが ADS-B を取り直す間隔（秒）。古いサーバーは返さない */
+export type AircraftIndex =
+	| { enabled: false }
+	| { enabled: true; airports: string[]; interval_s?: number };
 
 export type Metric = 'co2_ppm' | 'temperature_c' | 'humidity_pct';
 export type Point = [ts: string, value: number];

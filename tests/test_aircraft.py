@@ -194,13 +194,35 @@ def test_api_aircraft(tmp_path):
     srv = make_server(config, tmp_path, "127.0.0.1", 0, aircraft=cache)
     threading.Thread(target=srv.serve_forever, daemon=True).start()
     try:
-        assert _get_json(srv, "/api/aircraft") == (200, {"enabled": True, "airports": ["HND"]})
+        assert _get_json(srv, "/api/aircraft") == (
+            200,
+            {"enabled": True, "airports": ["HND"], "interval_s": 30},
+        )
         status, body = _get_json(srv, "/api/aircraft/hnd")
         assert status == 200
         assert (body["airport"], body["source"], body["now"]) == ("HND", "adsb.lol", 1796002880001)
         assert body["fetchedAt"] is not None and body["error"] is None
         assert body["aircraft"][0]["onGround"] is False
         assert _get_json(srv, "/api/aircraft/CTS")[0] == 404  # 設定していない空港
+    finally:
+        srv.shutdown()
+        srv.server_close()
+
+
+def test_api_aircraft_index_has_interval(tmp_path):
+    config = parse_config(
+        {
+            "database": str(tmp_path / "none.sqlite"),
+            "aircraft": {"airports": ["HND", "CTS"], "interval_s": 350},
+        }
+    )
+    cache = AircraftCache(config.aircraft, FakeAdsb())  # type: ignore[arg-type]
+    srv = make_server(config, tmp_path, "127.0.0.1", 0, aircraft=cache)
+    threading.Thread(target=srv.serve_forever, daemon=True).start()
+    try:
+        status, body = _get_json(srv, "/api/aircraft")
+        assert status == 200
+        assert body["interval_s"] == 350  # 画面はこの間隔に合わせて「受信なし」の判定を変える
     finally:
         srv.shutdown()
         srv.server_close()
